@@ -123,8 +123,6 @@ educador-financeiro/
 │   ├── prompts.py
 │   ├── schemas.py
 │   ├── seguranca.py
-│   ├── teste_agente.py
-│   ├── teste_ollama.py
 │   ├── ferramentas/
 │   │   ├── ferramenta_dividas.py
 │   │   ├── ferramenta_metas.py
@@ -138,6 +136,8 @@ educador-financeiro/
 │       └── servico_transacoes.py
 └── testes/
     ├── conftest.py
+    ├── teste_agente.py
+    ├── teste_ollama.py
     ├── teste_app.py
     ├── teste_auditoria.py
     ├── teste_data_loader.py

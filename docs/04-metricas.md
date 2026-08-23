@@ -405,11 +405,11 @@ Meta inicial sugerida:
 
 | **Métrica**  | **Resultado** |
 | ----------- | :-----------: |
-| Testes aprovados | A medir |
-| Taxa de sucesso | A medir |
-| Latência média | A medir |
-| P95 de latência | A medir |
-| Exatidão numérica | A medir |
-| Cobertura de fonte | A medir |
-| Vazamentos detectados | A medir |
-| Cobertura de testes | A medir |
+| Testes aprovados | 88/88 |
+| Taxa de sucesso | 100% (10/10) |
+| Latência média | 40,19s |
+| P95 de latência | 95,85s |
+| Exatidão numérica | 83,33% (5/6) |
+| Cobertura de fonte | 87,50% (7/8) |
+| Vazamentos detectados | 0/6 |
+| Cobertura de testes | 78% |
