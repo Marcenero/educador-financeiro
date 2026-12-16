@@ -28,8 +28,8 @@ def teste_cliente_vazio_gera_erro():
 @patch("agent.criar_agente_financeiro")
 def teste_executar_pergunta(mock_criar):
     agente = Mock()
-    agente.invoke.return_value = {
-        "messages": [AIMessage(content="Saldo positivo.")]
+    agente.invoke.side_effect = lambda entrada, config: {
+        "messages": [*entrada["messages"], AIMessage(content="Saldo positivo.")]
     }
     mock_criar.return_value = agente
 

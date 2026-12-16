@@ -69,7 +69,7 @@ def buscar_produtos_compativeis(
         encontrados.append(
             {
                 "nome": produto.get("nome"),
-                "categoria": produto.get("caategoria"),
+                "categoria": produto.get("categoria"),
                 "risco": produto.get("risco"),
                 "aporte_minimo": aporte_minimo,
                 "indicado_para": produto.get("indicado_para"),

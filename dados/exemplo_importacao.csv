@@ -1,0 +1,7 @@
+data;descricao;valor;tipo;categoria;recorrente;essencial
+05/01/2026;Salário;3500,00;entrada;Renda;sim;sim
+07/01/2026;Aluguel;1200,00;saída;Moradia;sim;sim
+12/01/2026;Mercado;244,50;saída;Alimentação;não;sim
+05/02/2026;Salário;3500,00;entrada;Renda;sim;sim
+07/02/2026;Aluguel;1200,00;saída;Moradia;sim;sim
+14/02/2026;Cinema;47,00;saída;Lazer;não;não

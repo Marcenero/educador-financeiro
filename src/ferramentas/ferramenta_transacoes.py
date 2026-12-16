@@ -146,12 +146,16 @@ def criar_ferramentas_transacoes(
         }
 
     @tool
-    def consultar_gastos_recorrentes() -> dict[str, Any]:
+    def consultar_gastos_recorrentes(
+        data_inicial: str | None = None,
+        data_final: str | None = None,
+    ) -> dict[str, Any]:
         """
         Consulta as despesas recorrentes do cliente.
 
         Use esta ferramenta para listar pagamentos que se repetem e
         apresentar o total, a média e o número de ocorrências.
+        As datas opcionais usam o formato AAAA-MM-DD.
         """
         data_inicial = data_inicial or None
         data_final = data_final or None
@@ -161,24 +165,27 @@ def criar_ferramentas_transacoes(
         return {
             "cliente_id": cliente_id,
             "gastos_recorrentes": listar_gastos_recorrentes(
-                transacoes
+                transacoes, data_inicial, data_final
             ),
             "fonte": "transacoes.csv",
             "tipo_resultado": "calculo_deterministico",
         }
 
     @tool
-    def consultar_despesas_essenciais() -> dict[str, Any]:
+    def consultar_despesas_essenciais(
+        data_inicial: str | None = None, data_final: str | None = None,
+    ) -> dict[str, Any]:
         """
         Calcula o total e o percentual das despesas essenciais.
 
         Use esta ferramenta para analisar quanto dos gastos do cliente
-        está relacionado a necessidades essenciais.
+        está relacionado a necessidades essenciais. As datas opcionais
+        devem usar o formato AAAA-MM-DD.
         """
         transacoes = carregar_transacoes_dataframe(cliente_id)
 
         resultado = calcular_percentual_despesas_essenciais(
-            transacoes
+            transacoes, data_inicial, data_final
         )
 
         return {
@@ -189,19 +196,22 @@ def criar_ferramentas_transacoes(
         }
 
     @tool
-    def consultar_comparacao_mensal() -> dict[str, Any]:
+    def consultar_comparacao_mensal(
+        data_inicial: str | None = None, data_final: str | None = None,
+    ) -> dict[str, Any]:
         """
         Compara entradas, saídas e saldo do cliente mês a mês.
 
         Use esta ferramenta para identificar evolução, melhora ou piora
-        da situação financeira ao longo dos meses.
+        da situação financeira ao longo dos meses. As datas opcionais
+        devem usar o formato AAAA-MM-DD.
         """
         transacoes = carregar_transacoes_dataframe(cliente_id)
 
         return {
             "cliente_id": cliente_id,
             "comparacao_mensal": comparar_meses(
-                transacoes
+                transacoes, data_inicial, data_final
             ),
             "fonte": "transacoes.csv",
             "tipo_resultado": "calculo_deterministico",

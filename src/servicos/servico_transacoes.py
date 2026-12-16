@@ -239,26 +239,8 @@ def consultar_gastos_categoria(
         data_final,
     )
 
-    if dados.empty:
-        periodo_inicial = None
-        periodo_final = None
-        periodo_formatado = None
-    else:
-        periodo_inicial = (
-            dados["data"]
-            .min()
-            .strftime("%d/%m/%Y")
-        )
-
-        periodo_final = (
-            dados["data"]
-            .max()
-            .strftime("%d/%m/%Y")
-        )
-
-    periodo_formatado = (
-        f"{periodo_inicial} a {periodo_final}"
-    )
+    periodo_inicial = dados["data"].min().strftime("%d/%m/%Y") if not dados.empty else None
+    periodo_final = dados["data"].max().strftime("%d/%m/%Y") if not dados.empty else None
 
     saidas = dados[
         dados["tipo"] == "saida"
@@ -286,6 +268,9 @@ def consultar_gastos_categoria(
         "categoria_consultada": categoria,
         "categoria_normalizada": categoria_normalizada,
         "categoria_encontrada": categoria_encontrada,
+        "periodo_inicial": periodo_inicial,
+        "periodo_final": periodo_final,
+        "periodo_formatado": f"{periodo_inicial} a {periodo_final}" if periodo_inicial else None,
         "valor_total": round(
             float(registros["valor"].sum()),
             2,
@@ -350,8 +335,10 @@ def listar_maiores_gastos(
 
 def listar_gastos_recorrentes(
     transacoes: pd.DataFrame,
+    data_inicial: str | None = None,
+    data_final: str | None = None,
 ) -> list[dict[str, Any]]:
-    dados = _validar_dataframe(transacoes)
+    dados = filtrar_periodo(transacoes, data_inicial, data_final)
 
     recorrentes = dados[
         (dados["tipo"] == "saida")
@@ -384,8 +371,10 @@ def listar_gastos_recorrentes(
 
 def calcular_percentual_despesas_essenciais(
     transacoes: pd.DataFrame,
+    data_inicial: str | None = None,
+    data_final: str | None = None,
 ) -> dict[str, float | None]:
-    dados = _validar_dataframe(transacoes)
+    dados = filtrar_periodo(transacoes, data_inicial, data_final)
     saidas = dados[dados["tipo"] == "saida"]
 
     total_saidas = float(saidas["valor"].sum())
@@ -414,8 +403,10 @@ def calcular_percentual_despesas_essenciais(
 
 def comparar_meses(
     transacoes: pd.DataFrame,
+    data_inicial: str | None = None,
+    data_final: str | None = None,
 ) -> list[dict[str, Any]]:
-    dados = _validar_dataframe(transacoes)
+    dados = filtrar_periodo(transacoes, data_inicial, data_final)
     dados["mes"] = dados["data"].dt.to_period("M").astype(str)
 
     entradas = (
@@ -464,11 +455,12 @@ def _normalizar_texto(valor: Any) -> str:
         texto,
     )
 
-    return "".join(
+    sem_acentos = "".join(
         caractere
         for caractere in texto_sem_acentos
         if not unicodedata.combining(caractere)
     )
+    return " ".join(sem_acentos.split())
 
 def _normalizar_booleano(valor: Any) -> bool:
     if isinstance(valor, bool):

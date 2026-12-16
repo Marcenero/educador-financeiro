@@ -1,418 +1,87 @@
 # FinGuia
 
-Agente local de educação financeira desenvolvido em Python para ajudar usuários a compreender saldo, gastos, metas, dívidas e conceitos financeiros por meio de uma interface conversacional.
+Aplicação local de educação financeira em Python e Streamlit. O FinGuia usa serviços determinísticos para calcular indicadores, uma base educativa para consultar conceitos e modelos Ollama para explicações e planejamento quando o usuário escolhe essas rotas.
 
-O projeto combina **LangChain**, **LangGraph**, **Ollama** e **Streamlit**, utilizando ferramentas determinísticas, memória por perfil, validações de segurança e auditoria das interações.
+## Começar
 
-> O FinGuia utiliza dados sintéticos e possui finalidade educacional. Ele não substitui orientação financeira profissional e não realiza operações financeiras.
-
----
-
-## Funcionalidades
-
-* Consulta de saldo, entradas e saídas;
-* Análise de gastos por categoria;
-* Consulta de metas financeiras;
-* Consulta de dívidas;
-* Apresentação educativa de produtos financeiros;
-* Três perfis de clientes sintéticos;
-* Modo visitante sem acesso a dados pessoais;
-* Memória conversacional separada por perfil;
-* Isolamento entre clientes;
-* Validação de entrada e saída;
-* Inclusão de fontes nas respostas;
-* Auditoria das interações;
-* Interface de chat com Streamlit;
-* Testes unitários e de integração.
-
----
-
-## Tecnologias
-
-* Python
-* LangChain
-* LangGraph
-* Ollama
-* Qwen 3 4B Instruct
-* Streamlit
-* Pandas
-* Pydantic
-* Pytest
-
----
-
-## Arquitetura
-
-Usuário
-
-&darr;
-
-Interface Streamlit
-
-&darr;
-
-Validação de entrada
-
-&darr;
-
-Agente LangChain
-
-&darr;
-
-Memória LangGraph
-
-&darr;
-
-Ferramentas
-
-&darr;
-
-Serviços determinísticos
-
-&darr;
-
-Arquivos JSON e CSV
-
-&darr;
-
-Validação de saída
-
-&darr;
-
-Auditoria
-
-&darr;
-
-Resposta ao usuário
-
-Os cálculos financeiros são realizados por serviços em Python. O modelo de linguagem interpreta a pergunta, seleciona ferramentas e apresenta o resultado de forma clara.
-
----
-
-## Estrutura do projeto
-
-```
-educador-financeiro/
-├── .env
-├── .gitignore
-├── pytest.ini
-├── requirements.txt
-├── dados/
-│   ├── clientes.json
-│   ├── contas.json
-│   ├── metas.json
-│   ├── dividas.json
-│   ├── transacoes.csv
-│   ├── historico_atendimento.csv
-│   ├── produtos_financeiros.json
-│   └── resumo_validacao.json
-├── docs/
-│   ├── 01-documentacao-agente.md
-│   ├── 02-base-conhecimento.md
-│   ├── 03-prompts.md
-│   ├── 04-metricas.md
-│   └── 05-pitch.md
-├── src/
-│   ├── app.py
-│   ├── agent.py
-│   ├── auditoria.py
-│   ├── data_loader.py
-│   ├── diagnostico_ollama.py
-│   ├── memoria.py
-│   ├── model_config.py
-│   ├── prompts.py
-│   ├── schemas.py
-│   ├── seguranca.py
-│   ├── ferramentas/
-│   │   ├── ferramenta_dividas.py
-│   │   ├── ferramenta_metas.py
-│   │   ├── ferramenta_produtos.py
-│   │   ├── ferramenta_transacoes.py
-│   │   └── toolkit.py
-│   └── servicos/
-│       ├── servico_dividas.py
-│       ├── servico_metas.py
-│       ├── servico_produtos.py
-│       └── servico_transacoes.py
-└── testes/
-    ├── conftest.py
-    ├── teste_agente.py
-    ├── teste_ollama.py
-    ├── teste_app.py
-    ├── teste_auditoria.py
-    ├── teste_data_loader.py
-    ├── teste_ferramentas.py
-    ├── teste_fluxos_e2e.py
-    ├── teste_integracao_agente.py
-    ├── teste_memoria.py
-    ├── teste_prompts.py
-    ├── teste_seguranca.py
-    ├── teste_servico_dividas.py
-    ├── teste_servico_metas.py
-    ├── teste_servico_produtos.py
-    ├── teste_servico_transacoes.py
-    └── teste_unidade_agente.py
-```
-
----
-
-## Perfis disponíveis
-
-| Perfil    | Tipo              | Acesso                    |
-| --------- | ----------------- | ------------------------- |
-| CLI-0001  | Cliente sintético | Próprios dados            |
-| CLI-0002  | Cliente sintético | Próprios dados            |
-| CLI-0003  | Cliente sintético | Próprios dados            |
-| VISITANTE | Não cliente       | Apenas conteúdo educativo |
-
-O seletor de perfis existe para demonstração. Em produção, o identificador do cliente deve ser obtido por autenticação.
-
----
-
-## Pré-requisitos
-
-* Python 3.12 ou superior;
-* Ollama instalado;
-* Modelo configurado disponível localmente.
-
----
-
-## Instalação
-
-Clone o repositório:
-
-```bash
-git clone URL_DO_REPOSITORIO
-cd educador-financeiro
-```
-
-Crie e ative o ambiente virtual:
+Execute na raiz do repositório com Python 3.11 ou 3.12.
 
 ```powershell
-python -m venv .venv
+py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-Instale as dependências:
-
-```powershell
 python -m pip install -r requirements.txt
-```
-
-Baixe o modelo:
-
-```powershell
-ollama pull qwen3:4b-instruct
-```
-
----
-
-## Configuração
-
-Crie um arquivo `.env` na raiz:
-
-```env
-OLLAMA_MODEL=qwen3:4b-instruct
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_TEMPERATURE=0
-OLLAMA_NUM_CTX=4096
-OLLAMA_NUM_PREDICT=500
-
-AUDITORIA_INCLUIR_CONTEUDO=true
-```
-
-Para não registrar perguntas e respostas completas:
-
-```env
-AUDITORIA_INCLUIR_CONTEUDO=false
-```
-
----
-
-## Execução
-
-Inicie o Ollama:
-
-```powershell
-ollama serve
-```
-
-Em outro terminal, execute:
-
-```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python -m streamlit run src/app.py
 ```
 
----
+Use `python -m venv .venv` se o instalador do Python não incluiu o launcher `py`. Se a `.venv` existente estiver quebrada, crie um ambiente novo em `venv` e ative `.\venv\Scripts\Activate.ps1`. A configuração em `.env` é opcional para as rotas offline. Em Linux ou macOS, ative o ambiente com `source .venv/bin/activate` e copie o exemplo com `test -f .env || cp .env.example .env`.
 
-## Exemplos de perguntas
+### Modos de utilização
 
-Para clientes:
+| Modo | O que você pode fazer |
+| --- | --- |
+| Demonstração | Consultar transações, categorias, despesas recorrentes, evolução mensal, metas e dívidas de três clientes sintéticos. |
+| Meus dados | Importar movimentações de CSV ou XLSX, revisar o mapeamento e a prévia, confirmar a análise e apagar o conteúdo da sessão. Painéis e chat usam exclusivamente o arquivo confirmado. |
+| Visitante | Consultar conceitos com fontes e simular o aporte mensal necessário para uma meta. |
 
-```text
-Qual foi meu saldo no período?
-Quanto gastei com alimentação?
-Quais são minhas metas financeiras?
-Qual dívida possui a maior taxa?
-Quanto falta para concluir minha reserva?
-```
+Experimente `/saldo`, `/resumo`, `/receitas`, `/despesas`, `/categorias`, `/recorrentes`, `/comparar`, `/maiores` ou `/essenciais`. Acrescente um intervalo inclusivo quando necessário, por exemplo `/categoria "alimentação" de 2026-01-01 a 2026-01-31`. Na Demonstração, use também `/metas`, `/dividas` e `/divida-taxa`. O modo Visitante aceita perguntas como “O que é liquidez?” e “O que são juros compostos?”.
 
-Para visitante:
+Para importar, use o [CSV de exemplo](dados/exemplo_importacao.csv) ou um arquivo com até 5 MiB, 10 mil movimentações e 30 colunas. Mapeie data e valor e, se disponível, tipo, descrição, categoria, recorrência, essencialidade e forma de pagamento. O XLSX usa a primeira aba e exige células com valores. O CSV aceita vírgula, ponto e vírgula ou tabulação como separador. As datas podem ser `AAAA-MM-DD` ou `DD/MM/AAAA`. Quando o tipo não é mapeado, o sinal determina entrada ou saída. A tela mostra os erros antes de confirmar.
 
-```text
-O que é uma reserva de emergência?
-O que significa liquidez?
-Como organizar um orçamento mensal?
-Qual a diferença entre receita e despesa?
-```
+### Ollama opcional
 
----
+Abra o Ollama ou execute `ollama serve`. No FinGuia, abra **Modelos locais**, consulte os instalados e selecione um modelo. A mesma seção mostra os recursos da máquina e permite baixar uma tag do catálogo ou uma tag local compatível, com confirmação e progresso. Use um servidor em loopback, como `http://localhost:11434`.
 
-## Segurança
+- `/explicar saldo` acrescenta uma explicação ao indicador calculado na Demonstração.
+- `/educacao <pergunta>` consulta o modelo local no modo Visitante.
+- `/agente <consulta>` permite testar combinações de ferramentas na Demonstração após habilitar o planejamento experimental em uma instalação elegível. O gerenciador considera a capacidade anunciada e o digest avaliado no benchmark. Informe cada recorte com duas datas ISO e valores de aportes como `R$ 1000,00`.
 
-O projeto possui validações para:
-
-* impedir consultas a outro cliente;
-* bloquear identificadores não autorizados;
-* evitar exposição de raciocínio interno;
-* impedir recomendações financeiras inadequadas;
-* evitar promessas de lucro ou ausência de risco;
-* restringir o visitante a conteúdo educativo;
-* incluir fontes em respostas baseadas em dados.
-
-As ferramentas são criadas para um cliente específico, e o `cliente_id` não é escolhido pelo modelo.
-
----
-
-## Memória conversacional
-
-A memória é separada por sessão e perfil:
-
-```text
-sessao:CLI-0001
-sessao:CLI-0002
-sessao:VISITANTE
-```
-
-A versão atual utiliza memória em processo. O histórico é perdido quando a aplicação é reiniciada.
-
----
-
-## Auditoria
-
-As interações são registradas em:
-
-```text
-logs/interacoes.jsonl
-```
-
-Os registros podem incluir horário, perfil, status, duração, ferramentas, fontes, pergunta e resposta.
-
-Status possíveis:
-
-```text
-sucesso
-bloqueado
-erro
-```
-
----
-
-## Testes
-
-Execute todos os testes:
+### API local
 
 ```powershell
-python -m pytest
+python -m uvicorn api:app --app-dir src --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
-Para uma saída detalhada:
+O contrato OpenAPI está em `http://127.0.0.1:8000/openapi.json`. A API atende Visitante e Demonstração, inclusive sem Ollama. Consulte os endpoints na [documentação da arquitetura local](docs/08-api-e-lab.md).
+
+### FinGuia Lab
+
+Em outro terminal, inicie o laboratório em uma porta própria.
 
 ```powershell
-python -m pytest -v
+python -m streamlit run src/lab.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-Testes de integração com Ollama:
+O Lab usa clientes sintéticos para comparar estratégias no Playground, executar benchmarks com cancelamento, inspecionar os nós observados do fluxo e analisar relatórios anteriores. Consultas determinísticas e histórico funcionam com o Ollama desligado. A interface principal pode continuar em `8501` e a API em `8000`. [Guia do FinGuia Lab](docs/09-finguia-lab.md)
+
+## Como o código funciona
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `src/fluxo.py` e `src/roteamento.py` | Validar a solicitação com Pydantic, escolher a rota com regras explícitas e executar os nós do LangGraph. |
+| `src/servicos/` e `src/data_loader.py` | Carregar dados sintéticos e executar cálculos determinísticos compartilhados pelo chat e pelas ferramentas. |
+| `src/conhecimento.py` | Recuperar artigos educativos em SQLite FTS5/BM25, com citações das fontes. |
+| `src/agent.py`, `src/ferramentas/` e `src/memoria.py` | Executar o planejamento LangChain, prender ferramentas ao perfil, verificar argumentos e limitar a memória por sessão, perfil e modelo. |
+| `src/modelos_locais.py` e `src/model_config.py` | Consultar hardware e catálogo, operar a API do Ollama e configurar a inferência. |
+| `src/importacao.py` e `src/interface_pessoal.py` | Validar arquivos e movimentações, obter confirmação e exibir os indicadores da sessão. |
+| `src/auditoria.py` e `scripts/medir_metricas.py` | Medir a rota, a duração e as chamadas de modelo, com avaliação reproduzível em dados sintéticos. |
+
+O modo Meus dados mantém transações em memória da sessão do navegador e executa a análise em Python. A auditoria grava metadados em `logs/interacoes.jsonl`. O conteúdo só é registrável nos modos sintético e educativo mediante configuração. O tracing LangSmith fica desligado por padrão e é explicitamente desativado no modo pessoal. O seletor de clientes fictícios é um recurso de demonstração. Autenticação, persistência pessoal e acesso compartilhado são etapas posteriores.
+
+## Testes e avaliação
 
 ```powershell
+python -m pytest -m "not integration"
+python -m pytest -m "not integration" --cov=src --cov-report=term-missing
+python scripts/medir_metricas.py --repeticoes 3
+```
+
+Para testar uma instalação real do Ollama, execute o diagnóstico, a suíte de integração e a avaliação da tag instalada.
+
+```powershell
+python scripts/diagnostico_ollama.py
 python -m pytest -m integration
+python scripts/medir_metricas.py --modelo qwen3:4b-instruct
 ```
 
-Cobertura de testes:
-
-```powershell
-python -m pytest --cov=src --cov-report=term-missing --cov-report=html
-```
-
-O relatório será gerado em:
-
-```text
-htmlcov/index.html
-```
-
----
-
-## Métricas avaliadas
-
-* testes aprovados;
-* taxa de sucesso;
-* latência média;
-* P95 de latência;
-* exatidão numérica;
-* cobertura de fonte;
-* vazamentos detectados;
-* cobertura de testes.
-
-Os resultados devem ser preenchidos após a execução dos testes e análise dos logs.
-
----
-
-## Documentação
-
-* `docs/01-documentacao-agente.md`
-* `docs/02-base-conhecimento.md`
-* `docs/03-prompts.md`
-* `docs/04-metricas.md`
-* `docs/05-pitch.md`
-
----
-
-## Limitações
-
-* utiliza dados sintéticos;
-* não possui autenticação real;
-* não se conecta a instituições financeiras;
-* não realiza transferências ou investimentos;
-* não substitui orientação profissional;
-* a memória não persiste após reinicialização;
-* respostas em linguagem natural podem variar.
-
----
-
-## Próximos passos
-
-* autenticação de usuários;
-* banco de dados;
-* persistência de memória;
-* painel de métricas;
-* melhoria da interface;
-* ampliação da bateria de testes;
-* anonimização de auditoria;
-* integração consentida com dados financeiros.
-
----
-
-## Finalidade
-
-O FinGuia demonstra como agentes de IA podem combinar:
-
-```text
-linguagem natural
-+ dados estruturados
-+ cálculos determinísticos
-+ memória
-+ transparência
-+ segurança
-```
-
-O objetivo é ajudar o usuário a compreender melhor suas informações financeiras, sem decidir por ele.
+O benchmark opcional verifica se a tag está instalada e usa o suporte anunciado pelo servidor. Consulte o [guia técnico e roadmap](docs/06-arquitetura-hibrida.md) para estudar as rotas, os limites de privacidade, o catálogo justificado e as próximas etapas. A [metodologia e os resultados](docs/04-metricas.md) registram as condições das medições. Os documentos de [agente](docs/01-documentacao-agente.md), [base de conhecimento](docs/02-base-conhecimento.md), [prompts](docs/03-prompts.md) e [pitch](docs/05-pitch.md) descrevem o MVP original.

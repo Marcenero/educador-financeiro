@@ -83,3 +83,6 @@ Desktop.ini
 # Arquivos gerados localmente
 artifacts/
 outputs/
+design-system/
+.agents/
+docs/prototipo-finguia/

@@ -20,7 +20,7 @@ _LOCK = threading.Lock()
 
 def conteudo_deve_ser_registrado() -> bool:
     """Lê a preferência de auditoria definida no ambiente."""
-    valor = os.getenv("AUDITORIA_INCLUIR_CONTEUDO", "true")
+    valor = os.getenv("AUDITORIA_INCLUIR_CONTEUDO", "false")
     return valor.strip().lower() in {"1", "true", "sim", "yes"}
 
 
@@ -31,12 +31,15 @@ def registrar_interacao(
     thread_id: str,
     pergunta: str,
     status: str,
-    duracao_ms: int,
+    duracao_ms: float,
     resposta: str | None = None,
     resultado: dict[str, Any] | None = None,
     erro: str | None = None,
     caminho: Path | None = None,
     incluir_conteudo: bool | None = None,
+    rota: str | None = None,
+    chamadas_llm: int = 0,
+    fontes_rota: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Registra uma interação em JSON Lines."""
     registrar_conteudo = (
@@ -52,18 +55,20 @@ def registrar_interacao(
         "tipo_perfil": tipo_perfil,
         "thread_id": thread_id,
         "status": status,
-        "duracao_ms": max(int(duracao_ms), 0),
+        "duracao_ms": max(duracao_ms, 0),
         "tamanho_pergunta": len(pergunta),
         "tamanho_resposta": len(resposta or ""),
         "ferramentas": extrair_ferramentas(resultado),
-        "fontes": extrair_fontes(resultado),
+        "fontes": list(dict.fromkeys([*fontes_rota, *extrair_fontes(resultado)])),
+        "rota": rota,
+        "chamadas_llm": chamadas_llm,
     }
 
     if registrar_conteudo:
         registro["pergunta"] = pergunta
         registro["resposta"] = resposta
 
-    if erro:
+    if erro and registrar_conteudo:
         registro["erro"] = erro
 
     arquivo = caminho or ARQUIVO_PADRAO

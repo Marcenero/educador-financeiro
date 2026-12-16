@@ -20,6 +20,7 @@ def teste_produtos_para_risco_baixo():
     assert len(resultado) > 0
     assert all(item["risco"] == "baixo" for item in resultado)
     assert all(item["aporte_minimo"] <= 1000 for item in resultado)
+    assert all(item["categoria"] for item in resultado)
 
 def teste_produtos_reserva_emergencia():
     produtos = carregar_produtos()
