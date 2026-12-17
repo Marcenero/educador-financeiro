@@ -29,6 +29,7 @@ APROXIMAVEIS = {
     termo: categoria for categoria, termos in TERMOS.items()
     for termo in termos.split("|") if " " not in termo and len(termo) >= 7
 }
+VOCABULARIO = tuple(APROXIMAVEIS)
 MOVIMENTO = re.compile(
     r"\b(?:transferencia|transf|ted|doc|entre contas|mesma titularidade|estorno|reembolso|"
     r"resgate|fatura|saque|devolucao)\b"
@@ -55,7 +56,7 @@ def aproximar(texto: str) -> Sugestao:
     for palavra in texto.split():
         if len(palavra) < 6:
             continue
-        for termo, nota, _ in extract(palavra, tuple(APROXIMAVEIS), scorer=ratio,
+        for termo, nota, _ in extract(palavra, VOCABULARIO, scorer=ratio,
                                       limit=None, score_cutoff=82):
             classe = APROXIMAVEIS[termo]
             melhores[classe] = max(melhores.get(classe, 0), nota)

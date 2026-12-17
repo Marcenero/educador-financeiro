@@ -16,6 +16,7 @@ O Lab funciona com apenas o primeiro comando. O Ollama é opcional e deve estar 
 
 | Página | Uso |
 | --- | --- |
+| Classificadores | Executar o [comparativo de categorização](15-categorizacao.md) sobre o corpus sintético fixo. Alternar validação e teste, consultar a matriz por estratégia e exportar o relatório JSON. A página funciona sem Ollama. |
 | Visão geral | Consultar estado e versão do Ollama, residentes, hardware, inventário e resultados. A capacidade anunciada pelo runner aparece junto da evidência homologada quando tag e digest coincidem. |
 | Benchmarks | Selecionar tags, suíte, repetições, ordem, temperatura, contexto, tokens, timeout e integração. Acompanhar contagens, erros, timeouts, tempo e memória. A opção somente referência executa sem conectar ao Ollama. |
 | Playground | Selecionar cliente fictício, prompt, modelo e estratégias. Comparar números, resposta, fontes, ferramentas e latência. A explicação direta aplica as regras de explicação do fluxo aos indicadores suportados. A estratégia agente usa a rota de planejamento protegida do próprio fluxo. |

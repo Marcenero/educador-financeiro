@@ -66,6 +66,12 @@ Em **Meus dados**, selecione um CSV ou XLSX, mapeie as colunas, revise a prévia
 
 Para testar sem dados reais, use [o CSV sintético](dados/exemplo_importacao.csv). No frontend, o rascunho dura 15 minutos. Trocar de modo mantém os dados confirmados e a conversa por até 30 minutos de inatividade ou quatro horas no total. Para apagar antes, abra **Meus dados → Remover dados pessoais → Confirmar remoção**. As abas do mesmo navegador compartilham a sessão local.
 
+### Categorização de transações
+
+Com as dependências de `requirements.txt` instaladas, abra **Meus dados** e valide o arquivo. Para testar as sugestões com o CSV sintético, escolha **Sem coluna** no campo Categoria. Se você mapear essa coluna, a aplicação preservará os valores preenchidos. Use **Somente para revisão** para localizar ambiguidades. Salve as correções e confirme a importação para atualizar o dashboard.
+
+O categorizador usa regras e RapidFuzz localmente. As correções ficam na sessão. Para comparar sete estratégias com dados sintéticos, abra **FinGuia Lab → Classificadores** ou execute `python scripts/avaliar_categorias.py`. Consulte a [metodologia e os resultados da etapa 14](docs/15-categorizacao.md).
+
 ### FinGuia Lab
 
 Em outro terminal, inicie o laboratório em uma porta própria.

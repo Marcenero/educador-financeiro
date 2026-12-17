@@ -1,6 +1,8 @@
 """Experimento offline restrito ao corpus sintético versionado."""
 import csv
+from hashlib import sha256
 from pathlib import Path
+from statistics import median
 from time import perf_counter, process_time
 import tracemalloc
 
@@ -9,6 +11,7 @@ from categorizacao import SEM_CATEGORIA, TERMOS, limpar, sugerir
 VERSAO = "categorias-v1"
 CORPUS = Path(__file__).resolve().parents[1] / "dados" / f"{VERSAO}.csv"
 PARTES = ("treino", "validacao", "teste")
+REPETICOES = 30
 
 
 def cenarios():
@@ -62,27 +65,33 @@ def avaliar():
     treino, y, _ = zip(*partes["treino"])
     relatorio = {
         "versao": VERSAO, "classes": [*TERMOS, SEM_CATEGORIA],
+        "sha256": sha256(CORPUS.read_bytes()).hexdigest(),
+        "repeticoes": REPETICOES,
         "tamanhos": {k: len(v) for k, v in partes.items()},
         "resultados": {},
     }
 
-    def medir(nome, funcao, textos, reais):
+    def medir(funcao, textos, reais):
+        previstos = funcao(textos)
+        tempos = []
         inicio_cpu = process_time()
+        for _ in range(REPETICOES):
+            inicio = perf_counter()
+            funcao(textos)
+            tempos.append((perf_counter() - inicio) * 1000)
+        cpu = (process_time() - inicio_cpu) * 1000 / REPETICOES
         medir_memoria = not tracemalloc.is_tracing()
         if medir_memoria:
             tracemalloc.start()
         try:
-            inicio = perf_counter()
-            previstos = funcao(textos)
-            tempo = (perf_counter() - inicio) * 1000
-            cpu = (process_time() - inicio_cpu) * 1000
+            funcao(textos)
             pico = tracemalloc.get_traced_memory()[1] / 1024 if medir_memoria else None
         finally:
             if medir_memoria:
                 tracemalloc.stop()
         valores = _metricas(reais, previstos)
-        valores.update(ms_item=tempo / len(textos), cpu_ms=cpu, pico_python_kib=pico)
-        resultados[nome] = {k: round(float(v), 4) if isinstance(v, float) else v for k, v in valores.items()}
+        valores.update(ms_item=median(tempos) / len(textos), cpu_ms=cpu, pico_python_kib=pico)
+        return {k: round(float(v), 4) if isinstance(v, float) else v for k, v in valores.items()}
 
     with threadpool_limits(limits=1):
         vetores = FeatureUnion([
@@ -102,13 +111,18 @@ def avaliar():
             matriz = cosine_similarity(vetores.transform(textos), x)
             return [y[linha.argmax()] if linha.max() >= 0.35 else SEM_CATEGORIA for linha in matriz]
 
+        estrategias = {
+            "Regras": lambda lote: [sugerir(t, aproximada=False).categoria for t in lote],
+            "RapidFuzz": lambda lote: [sugerir(t, regras=False).categoria for t in lote],
+            "Híbrido": lambda lote: [sugerir(t).categoria for t in lote],
+            "TF-IDF cosseno": vizinhos,
+        }
+        for nome, modelo in modelos.items():
+            estrategias[nome] = lambda lote, m=modelo: m.predict(vetores.transform(lote)).tolist()
+
         for parte in PARTES[1:]:
             textos, reais, _ = zip(*partes[parte])
-            resultados = relatorio["resultados"][parte] = {}
-            medir("Regras", lambda lote: [sugerir(t, aproximada=False).categoria for t in lote], textos, reais)
-            medir("RapidFuzz", lambda lote: [sugerir(t, regras=False).categoria for t in lote], textos, reais)
-            medir("Híbrido", lambda lote: [sugerir(t).categoria for t in lote], textos, reais)
-            medir("TF-IDF cosseno", vizinhos, textos, reais)
-            for nome, modelo in modelos.items():
-                medir(nome, lambda lote, m=modelo: m.predict(vetores.transform(lote)).tolist(), textos, reais)
+            relatorio["resultados"][parte] = {
+                nome: medir(funcao, textos, reais) for nome, funcao in estrategias.items()
+            }
     return relatorio

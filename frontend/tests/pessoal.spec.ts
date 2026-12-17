@@ -40,10 +40,20 @@ test('revisa sugestão local e confirma a categoria no painel', async ({ page })
     await button(page, 'Validar e gerar prévia').click();
     await expect(page.getByText(/Grafia semelhante/)).toBeVisible();
     await button(page, 'Somente para revisão').click();
+    await expect(button(page, 'Mostrar todas')).toBeVisible();
     await expect(page.getByText('Supermercdo', { exact: false }).filter({ visible: true })).toHaveCount(0);
     await button(page, 'Revisar categoria da movimentação 2').press('Enter');
     const dialogo = page.getByRole('dialog');
     await expect(dialogo).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze()).violations).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(dialogo).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await button(page, 'Revisar categoria da movimentação 2').press('Enter');
     await dialogo.getByLabel('Categoria da movimentação').fill('Cursos');
     await button(page, 'Salvar categoria').click();
     await expect(page.getByText('Nenhuma categoria pendente.')).toBeVisible();

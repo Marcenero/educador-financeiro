@@ -29,6 +29,7 @@ Em `estado`, `segundos_restantes` indica o próximo vencimento entre sessão e r
 | `GET /v1/pessoal/estado` | Informa o estado atual do conjunto e do rascunho |
 | `GET /v1/pessoal/rascunho` e `DELETE /v1/pessoal/rascunho` | Recupera a amostra ou descarta o rascunho |
 | `POST /v1/pessoal/previa` e `POST /v1/pessoal/confirmacao` | Valida o mapeamento e confirma a prévia escolhida |
+| `POST /v1/pessoal/revisao` | Pagina, filtra ou corrige as [categorias da prévia](15-categorizacao.md). Cada correção retorna outro identificador de prévia para confirmação. |
 | `DELETE /v1/pessoal/dados` | Descarta os registros e o histórico associado |
 | `POST /v1/pessoal/painel`, `/categoria` e `/transacoes` | Consulta financeira determinística da versão autorizada |
 | `GET /v1/pessoal/conversa`, `POST /v1/pessoal/conversa` e `DELETE /v1/pessoal/conversa` | Lê, registra um turno ou limpa a conversa pessoal |

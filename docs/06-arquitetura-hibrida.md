@@ -81,7 +81,7 @@ A aplicação usa texto e ferramentas. Os metadados de visão, áudio e thinking
 
 ## Roadmap
 
-1. **Categorização revisável.** Definir uma taxonomia e salvar a procedência de cada sugestão. Aplicar dicionário normalizado, Regex e histórico de correções. Testar RapidFuzz com limiar e margem entre os melhores candidatos. Avaliar TF-IDF por palavras e caracteres. Com exemplos rotulados suficientes, comparar regressão logística e SVM linear num conjunto separado por período e lojista. Usar métricas por classe, cobertura no limiar e taxa de revisão. Encaminhar empates para revisão humana. Considerar LLM local apenas como alternativa opcional para casos pendentes com autorização e texto mínimo.
+1. **Categorização revisável.** A etapa 14 entrega sugestões locais e revisão por sessão. Ampliar os cenários sintéticos, separar períodos e avaliar rejeição de classes desconhecidas antes de promover um modelo supervisionado.
 2. **RAG incremental.** Transferir artigos para uma coleção versionada com URL, seção e data de revisão. Medir recall@k e precisão das citações com FTS5/BM25. Se houver lacunas semânticas, testar embeddings locais em lote. Comparar FAISS para um índice compacto com Chroma para coleções com metadados, escolhendo uma alternativa mediante ganho medido. Fundir rankings lexicais e vetoriais, avaliar abstenção e reservar síntese para perguntas que precisam combinar trechos.
 3. **Dados e privacidade.** Priorizar autenticação e isolamento antes de oferecer persistência ou importação compartilhada. Definir esquemas separados para metas e dívidas pessoais. Medir uso de memória e arquivo em diferentes ambientes. Para uma explicação de dados pessoais, avaliar consentimento por solicitação, envio somente de agregados e testes de ausência de conteúdo em tracing e logs.
 4. **Avaliação.** Ampliar casos com meses, categorias, perguntas compostas, argumentos inválidos e retomada de sessão. Medir latência em inicialização e uso contínuo, por tag e hardware. Calibrar LLM-as-a-Judge para clareza e fidelidade educativa em amostra sintética avaliada por dois revisores. Usar conjunto separado de calibração, medir concordância por critério e revisar divergências. Cálculos, argumentos e isolamento continuam com validação determinística. Braintrust pode ser avaliado como alternativa de experimentação quando a suíte local exigir colaboração. [Experimentos no Braintrust](https://docs.braintrust.dev/evaluate)
@@ -106,6 +106,10 @@ O [frontend](12-frontend-e-onboarding.md) usa as sondas e o inventário do FastA
 6. **13.6 Homologação integrada.** Validação com arquivos sintéticos, incluindo isolamento, expiração, descarte entre abas e continuidade dos filtros temporais no assistente. Os testes opcionais com Ollama real ficam fora da homologação offline.
 
 [Dashboard e assistente](13-dashboard-e-assistente.md) · [Importação, privacidade e homologação](14-importacao-e-homologacao.md)
+
+### Etapa 14 · Categorização inteligente de transações
+
+O fluxo de importação oferece [regras e similaridade com revisão](15-categorizacao.md). A correção manual tem prioridade sobre a categoria do arquivo e as previsões. A confirmação atualiza os indicadores da sessão. O Lab compara sete estratégias em corpus sintético versionado, separado dos benchmarks de Ollama. Na primeira avaliação, a combinação de regras e RapidFuzz cobriu 35 dos 71 casos de teste e respeitou os oito casos de abstenção esperada. Os classificadores supervisionados continuam experimentais.
 
 ### Integrações possíveis
 
