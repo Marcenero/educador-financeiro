@@ -20,6 +20,16 @@ from modelos_locais import Recursos
 from scripts import benchmark_motor as motor
 
 
+def teste_lab_classificadores_independente(monkeypatch):
+    monkeypatch.setattr(lab_paginas, "visao_geral", lambda: None)
+    monkeypatch.setattr(lab_paginas, "descobrir", lambda: pytest.fail("Ollama não deve ser consultado"))
+    app = AppTest.from_file(str(ROOT / "src" / "lab.py"), default_timeout=30).run()
+    app.sidebar.radio[0].set_value("Classificadores").run()
+    _botao(app, "Avaliar classificadores").click().run()
+    assert not app.exception and not app.error
+    assert len(app.dataframe) == 2
+
+
 def _botao(app, rotulo):
     return next(botao for botao in app.button if botao.label == rotulo)
 

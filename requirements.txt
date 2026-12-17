@@ -17,3 +17,8 @@ uvicorn==0.57.0
 httpx2==2.18.1
 pytest==9.2.0
 pytest-cov==7.1.0
+rapidfuzz==3.14.3
+scikit-learn==1.7.2
+scipy==1.16.3
+joblib==1.5.2
+threadpoolctl==3.6.0

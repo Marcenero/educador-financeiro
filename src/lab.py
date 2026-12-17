@@ -6,7 +6,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lab_paginas import benchmarks, clientes, historico, inspecao, playground, visao_geral
+from lab_paginas import benchmarks, classificadores, clientes, historico, inspecao, playground, visao_geral
 
 st.set_page_config(page_title="FinGuia Lab", layout="wide")
 st.title("FinGuia Lab")
@@ -15,6 +15,7 @@ st.sidebar.caption("Ambiente local · clientes sintéticos")
 paginas = {
     "Visão geral": visao_geral,
     "Benchmarks": benchmarks,
+    "Classificadores": classificadores,
     "Playground": playground,
     "Clientes sintéticos": clientes,
     "Inspeção de execuções": inspecao,

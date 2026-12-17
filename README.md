@@ -1,6 +1,6 @@
 # FinGuia
 
-Aplicação local de educação financeira em Python e Streamlit. O FinGuia usa serviços determinísticos para calcular indicadores, uma base educativa para consultar conceitos e modelos Ollama para explicações e planejamento quando o usuário escolhe essas rotas.
+Aplicação local de educação financeira. O FinGuia usa serviços determinísticos em Python para calcular indicadores, uma base educativa para consultar conceitos e modelos Ollama opcionais. O frontend Next.js oferece configuração local, dashboard de demonstração e assistente conversacional. A aplicação Streamlit segue disponível.
 
 ## Começar
 
@@ -43,6 +43,28 @@ python -m uvicorn api:app --app-dir src --host 127.0.0.1 --port 8000 --no-proxy-
 ```
 
 O contrato OpenAPI está em `http://127.0.0.1:8000/openapi.json`. A API atende Visitante e Demonstração, inclusive sem Ollama. Consulte os endpoints na [documentação da arquitetura local](docs/08-api-e-lab.md).
+
+### Frontend Next.js
+
+A identidade da etapa 11 foi aprovada. O frontend independente em `frontend/` tem onboarding adaptativo, dashboard com perfis sintéticos e assistente conversacional nos modos Visitante e Demonstração. O diagnóstico consulta o ambiente real, com modelos Ollama opcionais e temas claro, escuro e automático.
+
+Inicie a API local com o comando acima. Em outro terminal, use Node.js 20.9 ou superior para instalar e iniciar o frontend.
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Abra `http://127.0.0.1:3000`. O navegador consulta o Next.js na mesma origem e o Next.js encaminha as consultas de ambiente ao FastAPI em loopback. Tema, modelo preferido e conclusão do onboarding ficam neste navegador, sem dados financeiros ou credenciais. As configurações permitem revisar o modelo ou refazer o onboarding. Se quiser instalar modelos, use o Ollama manualmente.
+
+Use `npm run lint`, `npm run typecheck`, `npm run build` e `npm test` para validar o frontend. Os comandos de produção, os requisitos dos testes de navegador, a estrutura e o escopo restante estão no [guia da etapa 12](docs/12-frontend-e-onboarding.md).
+
+No modo **Demonstração**, escolha um perfil sintético e um período para consultar os valores calculados pelo Python. No **Assistente**, faça uma pergunta em português ou use comandos como `/saldo` e `/comparar`. As conversas ficam na memória da API local, com opção de retomada e limpeza por sessão. O planejamento experimental requer opção explícita e um modelo elegível. Veja os contratos, limites e comandos de teste no [guia da etapa 13](docs/13-dashboard-e-assistente.md).
+
+Em **Meus dados**, selecione um CSV ou XLSX, mapeie as colunas, revise a prévia e confirme. O conjunto fica em memória na sessão local e alimenta a visão geral, as transações, o orçamento realizado e o assistente determinístico. O menu também oferece simuladores, metas e dívidas de demonstração e busca educativa. Veja o [ciclo de vida dos dados pessoais e a homologação](docs/14-importacao-e-homologacao.md).
+
+Para testar sem dados reais, use [o CSV sintético](dados/exemplo_importacao.csv). No frontend, o rascunho dura 15 minutos. Trocar de modo mantém os dados confirmados e a conversa por até 30 minutos de inatividade ou quatro horas no total. Para apagar antes, abra **Meus dados → Remover dados pessoais → Confirmar remoção**. As abas do mesmo navegador compartilham a sessão local.
 
 ### FinGuia Lab
 

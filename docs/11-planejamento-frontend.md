@@ -1,5 +1,7 @@
 # FinGuia · Planejamento do frontend
 
+Para a estrutura entregue, os comandos e o contrato de onboarding, consulte o [guia da etapa 12](12-frontend-e-onboarding.md).
+
 Proposta da etapa 11. O [protótipo](prototipo-finguia/index.html) usa dados fictícios. Rotas de interface abaixo são caminhos Next.js previstos. O [Design System](../design-system/finguia/MASTER.md) traz as regras de cada tela.
 
 ## Arquitetura de informação e contratos

@@ -1,0 +1,38 @@
+{
+    "name": "finguia-frontend",
+    "version": "0.1.0",
+    "private": true,
+    "engines": {
+        "node": ">=20.9.0"
+    },
+    "scripts": {
+        "dev": "node --import ./scripts/local.mjs ./node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
+        "build": "node --import ./scripts/local.mjs ./node_modules/next/dist/bin/next build",
+        "start": "node --import ./scripts/local.mjs ./node_modules/next/dist/bin/next start --hostname 127.0.0.1",
+        "lint": "eslint .",
+        "typecheck": "tsc --noEmit",
+        "test": "playwright test"
+    },
+    "dependencies": {
+        "@fontsource-variable/newsreader": "^5.2.0",
+        "@fontsource-variable/roboto": "^5.2.0",
+        "@phosphor-icons/react": "^2.1.0",
+        "next": "^16.2.0",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "recharts": "^3.11.3"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.10.0",
+        "@playwright/test": "^1.58.0",
+        "@tailwindcss/postcss": "^4.1.0",
+        "@types/node": "^22.0.0",
+        "@types/react": "^19.2.0",
+        "@types/react-dom": "^19.2.0",
+        "eslint": "^9.0.0",
+        "eslint-config-next": "^16.2.0",
+        "prettier": "3.10.3",
+        "tailwindcss": "^4.1.0",
+        "typescript": "~5.9.0"
+    }
+}

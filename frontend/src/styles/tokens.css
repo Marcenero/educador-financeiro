@@ -1,0 +1,43 @@
+:root {
+    color-scheme: light;
+    --bg: light-dark(#f5f8fb, #181818);
+    --surface: light-dark(#fff, #212121);
+    --raised: light-dark(#edf3f9, #2a2a2a);
+    --selection: light-dark(#e5eff9, #2a2a2a);
+    --text: light-dark(#233345, #e7e7e7);
+    --muted: light-dark(#4f6072, #b8b8b8);
+    --border: light-dark(#d7e1eb, #393939);
+    --control: light-dark(#758292, #7d7d7d);
+    --brand: light-dark(#c9dff4, #afc9e3);
+    --brand-mark-bg: light-dark(#c9dff4, #2a2a2a);
+    --action: light-dark(#315981, #afc9e3);
+    --on-action: light-dark(#fff, #181818);
+    --action-hover: light-dark(#274b71, #c1d5ea);
+    --action-pressed: light-dark(#203d5d, #98b5d1);
+    --focus: light-dark(#315d88, #c0d8f0);
+    --positive: light-dark(#35624a, #a8c3b0);
+    --negative: light-dark(#854c60, #d7a7b3);
+    --warning: light-dark(#6f521c, #d9bf8e);
+    --warning-soft: light-dark(#fbf2d9, #2a2a2a);
+    --danger: light-dark(#8b3f54, #d8a1a9);
+    --info: light-dark(#486988, #adc4da);
+    --education: var(--action);
+    --education-soft: var(--raised);
+    --chart-entry: light-dark(#527b63, #92b39e);
+    --chart-exit: light-dark(#9a6474, #cda6b0);
+    --title-font: 'Newsreader Variable', Georgia, serif;
+    --body-font: 'Roboto Variable', system-ui, sans-serif;
+    --radius-control: 8px;
+    --radius-card: 14px;
+    --radius-highlight: 20px;
+    --state-time: 120ms;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-theme='system'] {
+        color-scheme: dark;
+    }
+}

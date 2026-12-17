@@ -41,13 +41,20 @@ Invoke-RestMethod http://127.0.0.1:8000/v1/fluxo -Method Post -ContentType 'appl
 | `GET /v1/hardware` | RAM disponível, disco livre, CPUs e VRAM quando detectável |
 | `GET /v1/modelos` | Catálogo estimado e inventário local com digest, quantização e capacidades anunciadas |
 | `GET /v1/recomendacoes` | Sugestões segundo os recursos, a instalação e a evidência medida |
+| `GET /v1/onboarding` | Estado do Ollama e inventário, com diagnóstico, recomendação e revalidação de modelo opcionais |
 | `POST /v1/fluxo` | Resposta tipada do fluxo nos modos Visitante e Demonstração |
+
+O frontend Next.js consulta o onboarding por uma rota local de mesma origem. As opções de diagnóstico e revalidação estão no [guia da etapa 12](12-frontend-e-onboarding.md).
+
+Os contratos de dashboard, base educativa e conversas HTTP estão no [guia da etapa 13](13-dashboard-e-assistente.md).
+
+Os contratos de importação pessoal, transações e simuladores estão no [guia de importação e homologação](14-importacao-e-homologacao.md).
 
 O pedido aceita `modelo` e `agente_experimental` opcionais. Omitir o modelo usa o fluxo determinístico sem consultar o Ollama. Uma seleção explícita recebe HTTP 503 se o inventário local estiver indisponível e HTTP 409 se a instalação for incompatível, estiver ausente ou falhar no critério experimental. Erros de contrato recebem HTTP 422. Os estados de domínio, como bloqueio e pedido de esclarecimento, fazem parte da resposta do fluxo.
 
 A API serve o esquema como JSON local e usa os modelos de resposta na geração do contrato. Os testes usam o cliente ASGI e simulam o Ollama. [Modelos de resposta FastAPI](https://fastapi.tiangolo.com/tutorial/response-model/) · [TestClient](https://fastapi.tiangolo.com/tutorial/testing/)
 
-O servidor é para uso local, sem autenticação multiusuário. A configuração documentada usa loopback e desativa cabeçalhos de proxy. O aplicativo verifica a origem da conexão e o Host. O endpoint de execução é sem estado de conversa e desativa auditoria de interação e tracing. Upload de dados pessoais, sessões de identidade e acesso externo ficam para etapas com contratos próprios. A importação pessoal continua em memória na sessão do Streamlit. Um processo local com acesso à API pode consultar todas as fixtures sintéticas.
+O servidor é para uso local, sem autenticação multiusuário. A configuração documentada usa loopback e desativa cabeçalhos de proxy. O aplicativo verifica a origem da conexão e o Host. O endpoint de execução é sem estado de conversa e desativa auditoria de interação e tracing. A API mantém as importações em memória em sessões independentes do Streamlit. Cada acesso pessoal exige a credencial emitida pelo FastAPI e o segredo do navegador gerado pelo Next.js. Um processo local com acesso à API pode consultar todas as fixtures sintéticas.
 
 ## FinGuia Lab
 

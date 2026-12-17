@@ -83,6 +83,30 @@ Desktop.ini
 # Arquivos gerados localmente
 artifacts/
 outputs/
-design-system/
+/design-system/*
+!/design-system/finguia/
+/design-system/finguia/*
+!/design-system/finguia/MASTER.md
+!/design-system/finguia/pages/
+/design-system/finguia/pages/*
+!/design-system/finguia/pages/aprender.md
+!/design-system/finguia/pages/assistente.md
+!/design-system/finguia/pages/configuracoes.md
+!/design-system/finguia/pages/metas.md
+!/design-system/finguia/pages/modelos.md
+!/design-system/finguia/pages/onboarding.md
+!/design-system/finguia/pages/orcamento.md
+!/design-system/finguia/pages/simuladores.md
+!/design-system/finguia/pages/transacoes.md
+!/design-system/finguia/pages/visao-geral.md
 .agents/
 docs/prototipo-finguia/
+
+# Frontend Next.js
+/frontend/node_modules/
+/frontend/.next/
+/frontend/next-env.d.ts
+/frontend/*.tsbuildinfo
+/frontend/playwright-report/
+/frontend/test-results/
+/frontend/AGENTS.md

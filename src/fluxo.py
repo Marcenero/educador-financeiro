@@ -104,10 +104,9 @@ def _validar_e_rotear(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
     except ErroSeguranca as erro:
         return {"rota": "bloqueada", "status": "bloqueado", "texto": str(erro)}
 
-    if pedido.modo != "pessoal":
-        conteudos = recuperar(pergunta)
-        if conteudos:
-            return {"rota": "conhecimento", "conteudos": conteudos}
+    conteudos = recuperar(pergunta)
+    if conteudos:
+        return {"rota": "conhecimento", "conteudos": conteudos}
 
     if pergunta.startswith("/agente "):
         if pedido.modo == "demonstracao" and contexto.modelo and contexto.suporta_ferramentas:

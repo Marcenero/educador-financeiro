@@ -1,6 +1,6 @@
 # FinGuia · Etapa 11
 
-**Em aprovação visual.** A proposta consolidada usa azul pastel e reúne elementos das três direções anteriores. A implementação do frontend na etapa 12 aguarda a aprovação desta revisão.
+**Etapa 11 concluída.** A identidade consolidada foi aprovada com azul pastel, superfícies claras suaves, grafite no modo escuro e azul para educação, conversa e IA. O [Design System](../design-system/finguia/MASTER.md) orienta a [implementação da etapa 12](12-frontend-e-onboarding.md).
 
 - [Protótipo navegável](prototipo-finguia/index.html). Abra o HTML com o CSS e o JavaScript na mesma pasta. Use **Aparência** para comparar os temas claro e escuro. O seletor **Direção visual** inclui as três referências anteriores.
 - [Design System consolidado](../design-system/finguia/MASTER.md) e regras por página.

@@ -54,6 +54,44 @@ def teste_bloqueia_cliente_fora_do_loopback():
         assert cliente.get("/openapi.json").status_code == 403
 
 
+@pytest.mark.parametrize("detectado, estado", [(True, "indisponivel"), (False, "nao_detectado")])
+def teste_onboarding_sem_servico(cliente, monkeypatch, detectado, estado):
+    monkeypatch.setattr(api, "_executavel_ollama_detectado", lambda: detectado)
+    resposta = cliente.get("/v1/onboarding", params={"modelo_preferido": "exemplo:latest"}).json()
+    assert resposta == {
+        "ollama": estado, "recursos": None, "instalados": [],
+        "recomendado": None, "modelo_preferido_disponivel": False,
+    }
+    assert cliente.get("/v1/onboarding", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    assert cliente.get("/v1/onboarding", headers={"Origin": "https://externo.example"}).status_code == 403
+
+
+def teste_onboarding_inventario_recomendacao_e_validacao(cliente, monkeypatch):
+    instalados = []
+    tag = "llama3.2:3b"
+    manual = "exemplo:latest"
+
+    class OllamaSimulado:
+        def instalados(self):
+            return instalados
+
+        def capacidades(self, tag):
+            return frozenset({"completion", "tools"})
+
+    monkeypatch.setattr(api, "OllamaLocal", OllamaSimulado)
+    assert cliente.get("/v1/onboarding").json()["ollama"] == "sem_modelos"
+    instalados.extend([ModeloInstalado(tag, GB, EVIDENCIAS[tag].digest), ModeloInstalado(manual, GB)])
+    resposta = cliente.get("/v1/onboarding", params={"diagnostico_completo": True}).json()
+    assert resposta["recursos"]["ram_disponivel"] == 16 * GB
+    assert resposta["ollama"] == "disponivel"
+    assert resposta["recomendado"]["tag"] == tag
+    assert resposta["recomendado"]["evidencia"]["hibrido_aprovados"] == 27
+    assert set(resposta["recomendado"]["capacidades"]) == {"completion", "tools"}
+    assert cliente.get("/v1/onboarding", params={"modelo_preferido": manual}).json()["modelo_preferido_disponivel"]
+    instalados.pop()
+    assert not cliente.get("/v1/onboarding", params={"modelo_preferido": manual}).json()["modelo_preferido_disponivel"]
+
+
 def teste_recomendacao_e_agente_exigem_evidencia_da_instalacao(cliente, monkeypatch):
     capacidades = frozenset({"completion", "tools"})
     instalados = [

@@ -14,6 +14,32 @@ from scripts.benchmark_motor import Configuracao, api, descobrir
 from scripts.benchmark_relatorios import comparar
 
 
+def classificadores():
+    from avaliacao_categorias import VERSAO, avaliar
+
+    st.header("Classificadores de movimentações")
+    st.caption(f"{VERSAO} · somente cenários sintéticos · sem Ollama")
+    if st.button("Avaliar classificadores"):
+        with st.spinner("Comparando regras, similaridade e modelos locais…"):
+            st.session_state.avaliacao_categorias = avaliar()
+    relatorio = st.session_state.get("avaliacao_categorias")
+    if not relatorio:
+        st.info("Execute a avaliação para comparar cobertura, qualidade e custo de inferência.")
+        return
+    st.write("Amostras por conjunto", relatorio["tamanhos"])
+    parte = st.radio("Conjunto", ["validacao", "teste"], horizontal=True)
+    medidas = relatorio["resultados"][parte]
+    st.dataframe(pd.DataFrame(medidas).T.drop(columns="matriz").astype(float))
+    st.caption("Indevidos contam sugestões em casos sem categoria. CPU por lote e pico de memória Python "
+               "excluem o treinamento. O F1 macro considera as 12 categorias financeiras.")
+    nome = st.selectbox("Matriz de confusão", list(medidas))
+    rotulos = relatorio["classes"]
+    st.caption("Linhas indicam o resultado esperado. Colunas indicam a previsão.")
+    st.dataframe(pd.DataFrame(medidas[nome]["matriz"], index=rotulos, columns=rotulos))
+    st.download_button("Exportar avaliação JSON", json.dumps(relatorio, ensure_ascii=False, indent=2),
+                       file_name=f"{VERSAO}.json", mime="application/json")
+
+
 def _inventario():
     atualizar = st.button("Atualizar Ollama", key="lab_atualizar")
     if atualizar or "lab_inventario" not in st.session_state:

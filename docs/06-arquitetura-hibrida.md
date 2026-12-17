@@ -88,7 +88,24 @@ A aplicação usa texto e ferramentas. Os metadados de visão, áudio e thinking
 
 ### Etapa 11 · Identidade visual, experiência e Design System
 
-A [proposta da etapa 11](10-etapa-11-identidade-e-ux.md) reúne três direções visuais para aprovação, Design System preliminar, protótipo navegável e planejamento da integração do frontend com a API local.
+A [etapa 11](10-etapa-11-identidade-e-ux.md) foi concluída com a aprovação da identidade azul pastel. O [Design System](../design-system/finguia/MASTER.md) registra os tokens, componentes e regras por página.
+
+### Etapa 12 · Frontend Next.js e onboarding adaptativo
+
+O [frontend](12-frontend-e-onboarding.md) usa as sondas e o inventário do FastAPI para orientar a configuração em modo Visitante, com Ollama opcional e preferências no navegador.
+
+### Etapa 13 · Funcionalidades financeiras e assistente
+
+**Concluída no escopo local e determinístico em 17/12/2026.** O frontend usa uma sessão pessoal em memória do FastAPI, independente do Streamlit. Edição de lançamentos, persistência e cadastros pessoais aguardam a etapa de armazenamento seguro.
+
+1. **13.1 Contratos locais.** Perfis sintéticos, agregados financeiros, busca educativa e sessões HTTP de conversa.
+2. **13.2 Visão geral.** Dashboard de Demonstração com filtros, números calculados no Python, gráficos e tabelas.
+3. **13.3 Assistente.** Conversas em Visitante e Demonstração, respostas estruturadas, fallback e planejamento supervisionado por escolha explícita.
+4. **13.4 Meus dados.** Importação CSV/XLSX com sessão pessoal em memória, mapeamento, prévia, confirmação e remoção.
+5. **13.5 Transações e complementos.** Listagem paginada, dashboard pessoal, orçamento realizado, simuladores, cadastros sintéticos e busca educativa.
+6. **13.6 Homologação integrada.** Validação com arquivos sintéticos, incluindo isolamento, expiração, descarte entre abas e continuidade dos filtros temporais no assistente. Os testes opcionais com Ollama real ficam fora da homologação offline.
+
+[Dashboard e assistente](13-dashboard-e-assistente.md) · [Importação, privacidade e homologação](14-importacao-e-homologacao.md)
 
 ### Integrações possíveis
 
