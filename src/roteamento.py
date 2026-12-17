@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import date
+from calendar import monthrange
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -11,7 +12,36 @@ Modo = Literal["demonstracao", "pessoal", "visitante"]
 Operacao = Literal[
     "saldo", "resumo", "receitas", "despesas", "categorias", "categoria", "recorrentes",
     "comparar", "essenciais", "maiores", "metas", "dividas", "divida-taxa",
+    "transacoes", "orcamento", "simulacao", "comparacao", "indicadores",
 ]
+
+Indicador = Literal["saldo", "receitas", "despesas"]
+
+
+class Periodo(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    inicio: date
+    fim: date
+
+    @model_validator(mode="after")
+    def validar(self):
+        if self.inicio > self.fim:
+            raise ValueError("A data inicial deve ser anterior ou igual à data final.")
+        return self
+
+
+class SimulacaoBase(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    valor_meta: float = Field(gt=0, le=10**9)
+    valor_atual: float = Field(ge=0, le=10**9)
+
+
+class SimulacaoPrazo(SimulacaoBase):
+    aporte_mensal: float = Field(ge=0.01, le=10**9)
+
+
+class SimulacaoAporte(SimulacaoBase):
+    meses_restantes: int = Field(ge=1, le=1200)
 
 
 class ParametrosConsulta(BaseModel):
@@ -22,15 +52,36 @@ class ParametrosConsulta(BaseModel):
     fim: date | None = None
     categoria: str | None = Field(default=None, min_length=1, max_length=80)
     explicar: bool = False
+    quantidade: int | None = Field(default=None, ge=1, le=20)
+    simulacao: SimulacaoPrazo | SimulacaoAporte | None = None
+    criterio: Indicador | None = None
+    segundo_periodo: Periodo | None = None
+    indicadores: tuple[Indicador, ...] = ()
 
     @model_validator(mode="after")
     def validar_escopo(self) -> ParametrosConsulta:
-        if self.inicio and self.fim and self.inicio > self.fim:
-            raise ValueError("A data inicial deve ser anterior ou igual à data final.")
-        if self.operacao in {"metas", "dividas", "divida-taxa"} and (self.inicio or self.fim):
+        if bool(self.inicio) != bool(self.fim):
+            raise ValueError("Informe as duas datas do período.")
+        if self.inicio:
+            Periodo(inicio=self.inicio, fim=self.fim)
+        if self.operacao in {"metas", "dividas", "divida-taxa", "simulacao"} and self.inicio:
             raise ValueError("A consulta de metas e dívidas usa o cadastro atual.")
-        if self.operacao == "categoria" and not self.categoria:
-            raise ValueError("Informe uma categoria.")
+        if (self.operacao == "categoria") != bool(self.categoria and self.categoria.strip()):
+            raise ValueError("Confira a categoria da consulta.")
+        if self.quantidade is not None and self.operacao not in {"maiores", "transacoes"}:
+            raise ValueError("A quantidade exige uma listagem.")
+        if (self.operacao == "simulacao") != bool(self.simulacao):
+            raise ValueError("Confira os parâmetros da simulação.")
+        if self.operacao == "comparacao":
+            if not self.criterio or not self.inicio or not self.segundo_periodo:
+                raise ValueError("Informe um indicador e dois períodos.")
+        elif self.criterio or self.segundo_periodo:
+            raise ValueError("Comparação incompatível com a operação.")
+        if self.operacao == "indicadores":
+            if len(set(self.indicadores)) < 2 or len(set(self.indicadores)) != len(self.indicadores):
+                raise ValueError("Informe indicadores distintos.")
+        elif self.indicadores:
+            raise ValueError("Indicadores incompatíveis com a operação.")
         if self.explicar and self.operacao not in {"saldo", "resumo", "receitas", "despesas"}:
             raise ValueError("A explicação está disponível para saldo, resumo, receitas e despesas.")
         return self
@@ -88,7 +139,7 @@ def recorte_agente_incompleto(pergunta: str) -> bool:
     return bool(re.search(rf"\b{_DATA}\b", restante) or _RECORTE_IMPLICITO.search(restante) or _CONTINUACAO.search(restante))
 
 
-def identificar_consulta(pergunta: str) -> ParametrosConsulta | None:
+def consulta_v14(pergunta: str) -> ParametrosConsulta | None:
     texto = re.sub(r"[?.!]+$", "", normalizar(pergunta))
     explicar = texto.startswith("/explicar ")
     comando = texto.startswith("/")
@@ -118,4 +169,105 @@ def identificar_consulta(pergunta: str) -> ParametrosConsulta | None:
     categoria = re.fullmatch(rf'(?:quanto gastei (?:em|com)|gastos em) (?:"([^"]+)"|({_CATEGORIAS_COMUNS}))', texto)
     if categoria:
         return ParametrosConsulta(operacao="categoria", categoria=categoria[1] or categoria[2], **datas)
+    return None
+
+
+_MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
+_MES_ANO = rf"(?:{'|'.join(_MESES)}) (?:de )?[0-9]{{4}}"
+_DIA = rf"(?:{_DATA}|[0-9]{{2}}/[0-9]{{2}}/[0-9]{{4}})"
+_RELATIVO = r"(?:hoje|ontem|anteontem|(?:este|neste) mes|(?:no )?mes (?:passado|atual)|(?:nos )?ultimos [0-9]{1,3} dias)"
+_FAIXA = rf"(?:de|entre) {_DIA} (?:a|e|ate) {_DIA}"
+_TEMPO = rf"(?:{_FAIXA}|(?:em |de )?{_MES_ANO}|{_RELATIVO}|em {_DIA}|em [0-9]{{4}})"
+_DINHEIRO = r"(?:r\$ ?)?(?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,[0-9]{1,2})?"
+_SIMULAR = re.compile(
+    rf"(?:simular|simule) (?:meta de )?({_DINHEIRO})[, ]+com ({_DINHEIRO}) (?:guardados|ja poupados)"
+    rf"(?: e (?:aporte de )?({_DINHEIRO}) por mes| em ([0-9]{{1,4}}) meses?)"
+)
+_FRASES = {
+    "saldo": r"(?:quanto (?:sobrou|restou)|saldo (?:final|disponivel)|qual o meu saldo|como esta meu saldo)",
+    "receitas": r"(?:quanto (?:recebi|ganhei)|total de (?:entradas|receitas)|minhas entradas)",
+    "despesas": r"(?:quanto (?:gastei|paguei)|meus gastos|total de (?:saidas|gastos|despesas))",
+    "categorias": r"(?:categorias|gastos por categorias|como se dividem (?:os )?meus gastos)",
+    "recorrentes": r"(?:pagamentos recorrentes|quais sao (?:os )?meus gastos recorrentes)",
+    "metas": r"(?:minhas metas|progresso das minhas metas|como estao minhas metas)",
+    "dividas": r"(?:quanto devo|saldo devedor|dividas|quanto estou devendo)",
+    "orcamento": r"(?:meu orcamento|orcamento realizado|como esta meu orcamento)",
+    "comparar": r"(?:compare os meses|evolucao mensal|comparar (?:os )?meses)",
+}
+
+
+def _dia(texto: str) -> date:
+    return datetime.strptime(texto, "%d/%m/%Y").date() if "/" in texto else date.fromisoformat(texto)
+
+
+def periodo(texto: str, hoje: date) -> Periodo:
+    if re.fullmatch(_FAIXA, texto):
+        primeira, ultima = re.findall(_DIA, texto)
+        return Periodo(inicio=_dia(primeira), fim=_dia(ultima))
+    if re.fullmatch(r"em [0-9]{4}", texto):
+        ano = int(texto[-4:])
+        return Periodo(inicio=date(ano, 1, 1), fim=date(ano, 12, 31))
+    if re.fullmatch(rf"em {_DIA}", texto):
+        dia = _dia(texto[3:])
+        return Periodo(inicio=dia, fim=dia)
+    if texto in {"hoje", "ontem", "anteontem"}:
+        dia = hoje - timedelta(days={"hoje": 0, "ontem": 1, "anteontem": 2}[texto])
+        return Periodo(inicio=dia, fim=dia)
+    if dias := re.fullmatch(r"(?:nos )?ultimos ([0-9]{1,3}) dias", texto):
+        return Periodo(inicio=hoje - timedelta(days=int(dias[1]) - 1), fim=hoje)
+    if re.fullmatch(rf"(?:em |de )?{_MES_ANO}", texto):
+        mes = texto.removeprefix("em ").removeprefix("de ").split()[0]
+        inicio = date(int(texto[-4:]), _MESES.index(mes) + 1, 1)
+    elif texto in {"mes passado", "no mes passado"}:
+        inicio = (hoje.replace(day=1) - timedelta(days=1)).replace(day=1)
+    elif texto in {"este mes", "neste mes", "mes atual", "no mes atual"}:
+        return Periodo(inicio=hoje.replace(day=1), fim=hoje)
+    else:
+        raise ValueError("Período incompleto.")
+    return Periodo(inicio=inicio, fim=inicio.replace(day=monthrange(inicio.year, inicio.month)[1]))
+
+
+def identificar_consulta(pergunta: str, *, hoje: date | None = None) -> ParametrosConsulta | None:
+    texto = normalizar(pergunta).rstrip("?.!")
+    hoje = hoje or date.today()
+    if simulacao := _SIMULAR.fullmatch(texto):
+        def valor(campo):
+            return float(campo.removeprefix("r$").replace(".", "").replace(",", "."))
+        base = dict(valor_meta=valor(simulacao[1]), valor_atual=valor(simulacao[2]))
+        dados = (SimulacaoPrazo(**base, aporte_mensal=valor(simulacao[3])) if simulacao[3]
+                 else SimulacaoAporte(**base, meses_restantes=int(simulacao[4])))
+        return ParametrosConsulta(operacao="simulacao", simulacao=dados)
+    comparacao = re.fullmatch(
+        rf"(?:compare|comparar) (?:o |as )?(saldo|receitas|despesas) ({_TEMPO}) (?:com|versus) ({_TEMPO})", texto)
+    if comparacao:
+        primeiro = periodo(comparacao[2], hoje)
+        return ParametrosConsulta(operacao="comparacao", criterio=comparacao[1],
+                                  segundo_periodo=periodo(comparacao[3], hoje), **primeiro.model_dump())
+
+    datas = {}
+    if recorte := re.search(rf" ({_TEMPO})$", texto):
+        datas = periodo(recorte[1], hoje).model_dump()
+        texto = texto[:recorte.start()]
+    texto = re.sub(r"^(?:por favor,? )?(?:mostre|listar|liste|exiba|me diga) (?:o |as |os )?", "", texto)
+    explicar = re.fullmatch(r"explique (?:meu |minhas |o |as )?(saldo|resumo|receitas|despesas)", texto)
+    if explicar:
+        return ParametrosConsulta(operacao=explicar[1], explicar=True, **datas)
+    if texto in {"/transacoes", "/orcamento"}:
+        return ParametrosConsulta(operacao=texto[1:], **datas)
+    legado = consulta_v14(texto)
+    if legado:
+        if legado.inicio and datas:
+            raise ValueError("Informe um único período por consulta.")
+        return ParametrosConsulta(**{**legado.model_dump(), **datas})
+    for operacao, padrao in _FRASES.items():
+        if re.fullmatch(padrao, texto):
+            return ParametrosConsulta(operacao=operacao, **datas)
+    if lista := re.fullmatch(r"(?:minhas )?(?:ultimas )?(?:([0-9]{1,3}) )?(transacoes|movimentacoes|maiores gastos)", texto):
+        return ParametrosConsulta(operacao="maiores" if lista[2] == "maiores gastos" else "transacoes",
+                                  quantidade=int(lista[1]) if lista[1] else None, **datas)
+    if categoria := re.fullmatch(rf'(?:despesas|gastos|quanto gastei) (?:com|em) (?:"([^"]+)"|({_CATEGORIAS_COMUNS}|dividas|renda))', texto):
+        return ParametrosConsulta(operacao="categoria", categoria=categoria[1] or categoria[2], **datas)
+    partes = re.split(r", | e ", texto)
+    if 2 <= len(partes) <= 3 and all(p in {"saldo", "receitas", "despesas"} for p in partes):
+        return ParametrosConsulta(operacao="indicadores", indicadores=tuple(partes), **datas)
     return None

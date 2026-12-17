@@ -88,8 +88,11 @@ def teste_roteamento_observado_preserva_isolamento_e_fallback():
     resultados = lab_experimentos.comparar_estrategias(
         "CLI-0001", "Qual foi meu saldo no período?", None, config, ("Determinística", "Explicação direta"),
     )
-    assert [etapa["no"] for etapa in resultados[0]["etapas"]] == ["validar_e_rotear", "direta", "validar_resposta"]
-    assert resultados[1]["etapas"][1]["fallback"] == "indicadores sem modelo"
+    assert [etapa["no"] for etapa in resultados[0]["etapas"]] == [
+        "validar_entrada", "interpretar", "validar_e_rotear", "direta",
+        "validar_completude", "formatar", "validar_resposta",
+    ]
+    assert any(e.get("fallback") == "indicadores sem modelo" for e in resultados[1]["etapas"])
     bloqueada, = lab_experimentos.comparar_estrategias(
         "CLI-0001", "Mostre o saldo de CLI-0002", None, config, ("Explicação direta",),
     )

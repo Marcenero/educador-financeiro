@@ -20,10 +20,12 @@ from conhecimento import Conteudo, recuperar
 from data_loader import ErroCarregamentoDados, carregar_cliente, carregar_dividas_cliente, carregar_metas_cliente, carregar_transacoes_dataframe
 from formatacao import formatar_dados
 from model_config import criar_modelo_ollama
-from roteamento import Modo, ParametrosConsulta, identificar_consulta, recorte_agente_incompleto
+from consulta_movimentacoes import ConsultaMovimentacoes, consultar_movimentacoes
+from intencoes import CHAVES, TEMAS, COMANDOS, Interpretacao, Rota, interpretar, pendente
+from roteamento import Modo, ParametrosConsulta, SimulacaoPrazo, recorte_agente_incompleto
 from seguranca import ErroSeguranca, extrair_fontes_ferramentas, validar_entrada_usuario, validar_entrada_visitante, validar_saida_agente
 from servicos.servico_dividas import calcular_resumo_dividas, identificar_divida_maior_taxa
-from servicos.servico_metas import listar_progresso_metas
+from servicos.servico_metas import calcular_aporte_mensal_necessario, listar_progresso_metas, simular_meta_sem_rentabilidade
 from servicos.servico_transacoes import (
     calcular_gastos_por_categoria,
     calcular_percentual_despesas_essenciais,
@@ -34,13 +36,8 @@ from servicos.servico_transacoes import (
     listar_maiores_gastos,
 )
 
-Rota = Literal["direta", "conhecimento", "explicacao", "educacao_llm", "agente", "esclarecimento", "bloqueada"]
+
 Status = Literal["sucesso", "esclarecimento", "bloqueado", "erro"]
-COMANDOS = (
-    'Use /saldo, /resumo, /receitas, /despesas, /categorias, /categoria "nome", '
-    '/recorrentes ou /comparar. Para um recorte, acrescente de AAAA-MM-DD a AAAA-MM-DD.'
-)
-TEMAS = "Pergunte sobre reserva de emergência, orçamento pessoal, liquidez ou juros compostos."
 
 
 class Solicitacao(BaseModel):
@@ -58,6 +55,9 @@ class Solicitacao(BaseModel):
 
 
 class Resposta(BaseModel):
+    interpretacao: Interpretacao | None = None
+    completude: Literal["completa", "incompleta", "nao_aplicavel"] = "nao_aplicavel"
+    fallback: str | None = None
     texto: str = Field(min_length=1)
     rota: Rota
     status: Status = "sucesso"
@@ -79,6 +79,9 @@ class Contexto:
 
 class Estado(TypedDict, total=False):
     solicitacao: Solicitacao
+    pergunta: str
+    interpretacao: Interpretacao
+    completude: str
     rota: Rota
     parametros: ParametrosConsulta
     conteudos: list[Conteudo]
@@ -93,65 +96,76 @@ class Estado(TypedDict, total=False):
     fallback: str
 
 
-def _validar_e_rotear(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
+def _validar_entrada(estado: Estado) -> Estado:
     pedido = estado["solicitacao"]
-    contexto = runtime.context
     try:
-        if pedido.cliente_id:
-            pergunta = validar_entrada_usuario(pedido.pergunta, pedido.cliente_id)
-        else:
-            pergunta = validar_entrada_visitante(pedido.pergunta)
+        pergunta = (validar_entrada_usuario(pedido.pergunta, pedido.cliente_id)
+                    if pedido.cliente_id else validar_entrada_visitante(pedido.pergunta))
     except ErroSeguranca as erro:
-        return {"rota": "bloqueada", "status": "bloqueado", "texto": str(erro)}
+        plano = Interpretacao(intencao="bloqueada", estrategia="bloqueada", validacao="bloqueada")
+        return {"rota": "bloqueada", "status": "bloqueado", "texto": str(erro), "interpretacao": plano}
+    return {"pergunta": pergunta}
 
+
+def _interpretar(estado: Estado) -> Estado:
+    pergunta = estado["pergunta"]
     conteudos = recuperar(pergunta)
-    if conteudos:
-        return {"rota": "conhecimento", "conteudos": conteudos}
+    return {"interpretacao": interpretar(pergunta, conteudos=conteudos), "conteudos": conteudos}
 
-    if pergunta.startswith("/agente "):
+
+def _validar_e_rotear(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
+    pedido, plano = estado["solicitacao"], estado["interpretacao"]
+    contexto = runtime.context
+    p = plano.parametros
+    if plano.intencao == "planejamento" and estado["pergunta"].startswith("/agente "):
         if pedido.modo == "demonstracao" and contexto.modelo and contexto.suporta_ferramentas:
-            if recorte_agente_incompleto(pergunta):
-                return _esclarecer(
-                    "Informe a categoria, se houver, e escreva cada período completo como de AAAA-MM-DD a AAAA-MM-DD."
-                )
-            return {"rota": "agente"}
-        return _esclarecer("A rota de planejamento requer o modo Demonstração e um modelo com ferramentas verificadas.")
-
-    if pergunta.startswith("/educacao ") and pedido.modo == "visitante":
-        return {"rota": "educacao_llm"} if contexto.modelo else _esclarecer(TEMAS)
-
-    if pedido.modo == "visitante":
-        return _esclarecer(TEMAS)
-
-    try:
-        parametros = identificar_consulta(pergunta)
-    except ValueError as erro:
-        detalhes = getattr(erro, "errors", None)
-        mensagem = detalhes()[0]["msg"] if detalhes else str(erro)
-        return _esclarecer(f"{mensagem} {COMANDOS}")
-
-    if parametros is None:
-        return _esclarecer(f"Especifique a consulta e o período, se houver. {COMANDOS}")
-    if pedido.modo == "pessoal":
-        if parametros.operacao in {"metas", "dividas", "divida-taxa"}:
-            return _esclarecer("A planilha contém movimentações. Cadastros de metas e dívidas estão disponíveis na Demonstração.")
-        if contexto.transacoes is None:
-            return _esclarecer("Importe e confirme as movimentações para consultar seus indicadores.")
-        if parametros.explicar:
-            return _esclarecer("Use o comando de consulta para ver os indicadores da sua planilha.")
-    if parametros.explicar and contexto.modelo:
-        return {"rota": "explicacao", "parametros": parametros}
-    return {"rota": "direta", "parametros": parametros}
-
-
-def _esclarecer(texto: str) -> Estado:
-    return {"rota": "esclarecimento", "status": "esclarecimento", "texto": texto}
+            if recorte_agente_incompleto(estado["pergunta"]):
+                plano = pendente("planejamento", "Informe cada período completo como de AAAA-MM-DD a AAAA-MM-DD.")
+            else:
+                plano = Interpretacao(intencao="planejamento", estrategia="agente", validacao="valida")
+    elif pedido.modo == "visitante" and plano.estrategia != "conhecimento":
+        if estado["pergunta"].startswith("/educacao ") and contexto.modelo:
+            plano = Interpretacao(intencao="educacao", estrategia="educacao_llm", validacao="valida")
+        else:
+            plano = pendente(plano.intencao, TEMAS, plano.natureza)
+    elif p and pedido.modo == "pessoal":
+        if p.operacao in {"metas", "dividas", "divida-taxa"}:
+            plano = pendente(p.operacao, "A planilha contém movimentações. Cadastros de metas e dívidas estão disponíveis na Demonstração.")
+        elif contexto.transacoes is None:
+            plano = pendente(p.operacao, "Importe e confirme as movimentações para consultar seus indicadores.")
+        elif p.explicar:
+            plano = pendente("explicacao", "Use o comando de consulta para ver os indicadores da sua planilha.")
+    elif p and p.explicar and contexto.modelo:
+        plano = Interpretacao.model_validate({**plano.model_dump(), "estrategia": "explicacao"})
+    saida: Estado = {"rota": plano.estrategia, "interpretacao": plano}
+    if plano.esclarecimento:
+        saida.update(status="esclarecimento", texto=plano.esclarecimento)
+    if plano.parametros:
+        saida["parametros"] = plano.parametros
+    return saida
 
 
 def consultar_transacoes(transacoes: pd.DataFrame, parametros: ParametrosConsulta) -> dict[str, Any]:
     operacao = parametros.operacao
     inicio = parametros.inicio.isoformat() if parametros.inicio else None
     fim = parametros.fim.isoformat() if parametros.fim else None
+    if operacao == "transacoes":
+        filtro = ConsultaMovimentacoes(inicio=inicio, fim=fim, tamanho=parametros.quantidade or 20)
+        pagina = consultar_movimentacoes(transacoes, filtro)
+        return {"movimentacoes": [item.model_dump(mode="json") for item in pagina.itens],
+                "quantidade_transacoes": pagina.total}
+    if operacao == "orcamento":
+        return {**calcular_percentual_despesas_essenciais(transacoes, inicio, fim),
+                "categorias": calcular_gastos_por_categoria(transacoes, inicio, fim)}
+    if operacao == "comparacao":
+        segundo = parametros.segundo_periodo
+        chave = CHAVES[parametros.criterio]
+        def indicador(de, ate):
+            resumo = calcular_resumo_financeiro(transacoes, de, ate)
+            return {"inicio": de, "fim": ate, chave: resumo[chave],
+                    "quantidade_transacoes": resumo["quantidade_transacoes"]}
+        return {"primeiro_periodo": indicador(inicio, fim),
+                "segundo_periodo": indicador(segundo.inicio.isoformat(), segundo.fim.isoformat())}
     if operacao == "categorias":
         return {"categorias": calcular_gastos_por_categoria(transacoes, inicio, fim)}
     if operacao == "categoria":
@@ -163,11 +177,13 @@ def consultar_transacoes(transacoes: pd.DataFrame, parametros: ParametrosConsult
     if operacao == "essenciais":
         return calcular_percentual_despesas_essenciais(transacoes, inicio, fim)
     if operacao == "maiores":
-        return {"maiores_gastos": listar_maiores_gastos(transacoes, data_inicial=inicio, data_final=fim)}
+        return {"maiores_gastos": listar_maiores_gastos(transacoes, quantidade=parametros.quantidade or 5, data_inicial=inicio, data_final=fim)}
     resumo = calcular_resumo_financeiro(transacoes, inicio, fim)
     if operacao == "resumo":
         return resumo
-    chave = {"receitas": "entradas", "despesas": "saidas", "saldo": "saldo"}[operacao]
+    if operacao == "indicadores":
+        return {CHAVES[item]: resumo[CHAVES[item]] for item in parametros.indicadores}
+    chave = CHAVES[operacao]
     return {chave: resumo[chave], **{campo: resumo[campo] for campo in ("periodo_inicial", "periodo_final", "quantidade_transacoes")}}
 
 
@@ -175,7 +191,12 @@ def _executar_direto(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
     pedido, parametros = estado["solicitacao"], estado["parametros"]
     cliente = pedido.cliente_id
     try:
-        if parametros.operacao == "metas":
+        if parametros.simulacao:
+            sim = parametros.simulacao
+            funcao = simular_meta_sem_rentabilidade if isinstance(sim, SimulacaoPrazo) else calcular_aporte_mensal_necessario
+            dados = funcao(**sim.model_dump())
+            fonte = "Simulador local sem rentabilidade"
+        elif parametros.operacao == "metas":
             dados = {"metas": listar_progresso_metas(carregar_metas_cliente(cliente))}
             fonte = "metas.json"
         elif parametros.operacao == "divida-taxa":
@@ -190,16 +211,44 @@ def _executar_direto(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
         else:
             transacoes = runtime.context.transacoes if pedido.modo == "pessoal" else carregar_transacoes_dataframe(cliente)
             dados = consultar_transacoes(transacoes, parametros)
-            if parametros.inicio and parametros.fim:
+            if parametros.inicio and parametros.fim and parametros.operacao != "comparacao":
                 dados = {"recorte": f"{parametros.inicio:%d/%m/%Y} a {parametros.fim:%d/%m/%Y}", **dados}
             fonte = "Arquivo da sessão" if pedido.modo == "pessoal" else "transacoes.csv"
-    except (ErroCarregamentoDados, OSError, ValueError):
+    except (ErroCarregamentoDados, OSError, ValueError, OverflowError):
         return {"status": "erro", "texto": "A consulta não pôde acessar ou calcular os indicadores solicitados."}
-    texto = formatar_dados(dados)
+    return {"dados": dados, "fontes": (fonte,)}
+
+
+def _validar_completude(estado: Estado) -> Estado:
+    if estado.get("status") == "erro":
+        return {"completude": "incompleta"}
+    p, dados = estado["parametros"], estado["dados"]
+    campos = {
+        **CHAVES, "resumo": "saldo", "categoria": "valor_total", "comparar": "comparacao_mensal",
+        "recorrentes": "gastos_recorrentes", "maiores": "maiores_gastos", "essenciais": "despesas_essenciais",
+        "dividas": "quantidade_dividas_ativas", "divida-taxa": "divida_com_maior_taxa",
+        "transacoes": "movimentacoes", "simulacao": "meses_estimados" if isinstance(p.simulacao, SimulacaoPrazo)
+        else "aporte_mensal_necessario",
+    }
+    valido = bool(estado.get("fontes")) and all(
+        campos.get(item, item) in dados for item in estado["interpretacao"].subconsultas)
+    if p.operacao == "comparacao":
+        valido = valido and all(CHAVES[p.criterio] in dados[item] for item in estado["interpretacao"].subconsultas)
+    if not valido:
+        return {"completude": "incompleta", "status": "erro", "dados": {},
+                "texto": "A consulta não retornou todos os indicadores solicitados."}
+    return {"completude": "completa"}
+
+
+def _formatar(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
+    if estado.get("status") == "erro":
+        return {}
+    parametros = estado["parametros"]
+    texto = formatar_dados(estado["dados"])
     if parametros.explicar and not runtime.context.modelo:
         texto += "\n\nSelecione um modelo instalado para acrescentar uma explicação."
-        return {"texto": texto, "dados": dados, "fontes": (fonte,), "fallback": "indicadores sem modelo"}
-    return {"texto": texto, "dados": dados, "fontes": (fonte,)}
+        return {"texto": texto, "fallback": "indicadores sem modelo"}
+    return {"texto": texto}
 
 
 def _consultar_conhecimento(estado: Estado) -> Estado:
@@ -273,6 +322,8 @@ def _planejar(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
 
 def _validar_resposta(estado: Estado) -> Estado:
     return {"resposta": Resposta(
+        interpretacao=estado["interpretacao"], completude=estado.get("completude", "nao_aplicavel"),
+        fallback=estado.get("fallback"),
         texto=estado["texto"].strip(), rota=estado["rota"], status=estado.get("status", "sucesso"),
         dados=estado.get("dados", {}), fontes=estado.get("fontes", ()),
         chamadas_llm=estado.get("chamadas_llm", 0),
@@ -281,22 +332,30 @@ def _validar_resposta(estado: Estado) -> Estado:
 
 
 _grafo = StateGraph(Estado, context_schema=Contexto)
+_grafo.add_node("validar_entrada", _validar_entrada)
+_grafo.add_node("interpretar", _interpretar)
+_grafo.add_node("validar_completude", _validar_completude)
+_grafo.add_node("formatar", _formatar)
 _grafo.add_node("validar_e_rotear", _validar_e_rotear)
 _grafo.add_node("direta", _executar_direto)
 _grafo.add_node("conhecimento", _consultar_conhecimento)
 _grafo.add_node("explicacao", _chamar_llm)
 _grafo.add_node("educacao_llm", _chamar_llm)
 _grafo.add_node("agente", _planejar)
-_grafo.add_node("calcular_explicacao", _executar_direto)
 _grafo.add_node("validar_resposta", _validar_resposta)
-_grafo.add_edge(START, "validar_e_rotear")
+_grafo.add_edge(START, "validar_entrada")
+_grafo.add_conditional_edges("validar_entrada", lambda e: "validar_resposta" if e.get("rota") == "bloqueada" else "interpretar")
+_grafo.add_edge("interpretar", "validar_e_rotear")
 _grafo.add_conditional_edges("validar_e_rotear", lambda estado: estado["rota"], {
-    "direta": "direta", "conhecimento": "conhecimento", "explicacao": "calcular_explicacao",
+    "direta": "direta", "conhecimento": "conhecimento", "explicacao": "direta",
     "educacao_llm": "educacao_llm", "agente": "agente",
     "esclarecimento": "validar_resposta", "bloqueada": "validar_resposta",
 })
-_grafo.add_edge("calcular_explicacao", "explicacao")
-for _no in ("direta", "conhecimento", "explicacao", "educacao_llm", "agente"):
+_grafo.add_edge("direta", "validar_completude")
+_grafo.add_edge("validar_completude", "formatar")
+_grafo.add_conditional_edges("formatar", lambda e: "explicacao" if e["rota"] == "explicacao" and
+                             e["completude"] == "completa" else "validar_resposta")
+for _no in ("conhecimento", "explicacao", "educacao_llm", "agente"):
     _grafo.add_edge(_no, "validar_resposta")
 _grafo.add_edge("validar_resposta", END)
 GRAFO = _grafo.compile()
@@ -320,6 +379,12 @@ def executar_fluxo(
                         continue
                     estado.update(atualizacao)
                     campos = ("rota", "status", "dados", "fontes", "chamadas_llm", "fallback")
+                    if solicitacao.modo == "pessoal":
+                        campos = ("rota", "status", "completude", "chamadas_llm")
+                    elif "interpretacao" in atualizacao:
+                        atualizacao = {**atualizacao, "interpretacao": atualizacao["interpretacao"].model_dump(mode="json")}
+                    if solicitacao.modo != "pessoal":
+                        campos += ("interpretacao", "completude")
                     observar({"no": no, "desde_inicio_ms": round((perf_counter() - inicio) * 1000, 3),
                               **{campo: atualizacao[campo] for campo in campos if campo in atualizacao}})
     resposta = estado["resposta"]

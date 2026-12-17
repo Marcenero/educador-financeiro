@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fluxo import Resposta
 from memoria import construir_thread_id, limpar_memoria
+from roteamento import normalizar
 from modelos_locais import ErroOllama, normalizar_tag
 
 
@@ -157,7 +158,26 @@ def limpar(dono: str) -> None:
 
 def completar_periodo(turnos: dict[UUID, Turno], pergunta: str) -> str:
     ultimo = next(reversed(turnos.values()), None)
-    if not ultimo or ultimo.resposta.status != "esclarecimento" or not _RECORTE.fullmatch(pergunta):
+    if not ultimo:
+        return pergunta
+    plano = ultimo.resposta.interpretacao
+    if ultimo.resposta.status == "sucesso" and plano and plano.parametros:
+        p = plano.parametros
+        texto = normalizar(pergunta).rstrip("?.!")
+        # Nunca herdar um recorte de uma comparação ou de outro turno mais antigo.
+        if p.inicio and not p.segundo_periodo:
+            pedido = re.fullmatch(r"(?:e )?(saldo|receitas|despesas|categorias|recorrentes) (?:no mesmo|nesse) periodo", texto)
+            if pedido:
+                return f"/{pedido[1]} de {p.inicio} a {p.fim}"
+        if p.operacao in {"saldo", "receitas", "despesas", "resumo"}:
+            complemento = re.fullmatch(r"(?:e )?(?:o )?mesmo indicador ((?:em |de |entre |no mes |nos ultimos ).+|hoje|ontem)", texto)
+            if complemento:
+                return f"/{p.operacao} {complemento[1]}"
+        if p.categoria:
+            complemento = re.fullmatch(r"(?:e )?(?:na )?mesma categoria ((?:em |de |entre |no mes |nos ultimos ).+|hoje|ontem)", texto)
+            if complemento:
+                return f'/categoria "{p.categoria}" {complemento[1]}'
+    if ultimo.resposta.status != "esclarecimento" or not _RECORTE.fullmatch(pergunta):
         return pergunta
     anterior = _PEDIDO_PERIODO.fullmatch(ultimo.pergunta)
     if anterior:

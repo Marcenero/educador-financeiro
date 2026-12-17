@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from conhecimento import recuperar
+from roteamento import SimulacaoAporte, SimulacaoPrazo
 from consulta_movimentacoes import ConsultaMovimentacoes, PaginaMovimentacoes, consultar_movimentacoes
 from data_loader import (
     ErroCarregamentoDados, carregar_cliente, carregar_dividas_cliente, carregar_metas_cliente,
@@ -111,20 +112,6 @@ class Artigo(BaseModel):
     titulo: str
     texto: str
     fonte: str
-
-
-class SimulacaoBase(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    valor_meta: float = Field(gt=0, le=10**9)
-    valor_atual: float = Field(ge=0, le=10**9)
-
-
-class SimulacaoPrazo(SimulacaoBase):
-    aporte_mensal: float = Field(ge=0.01, le=10**9)
-
-
-class SimulacaoAporte(SimulacaoBase):
-    meses_restantes: int = Field(ge=1, le=1200)
 
 
 class PrazoEstimado(BaseModel):
