@@ -31,7 +31,7 @@ class Periodo(BaseModel):
 
 
 class SimulacaoBase(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, frozen=True, strict=True)
     valor_meta: float = Field(gt=0, le=10**9)
     valor_atual: float = Field(ge=0, le=10**9)
 
@@ -45,14 +45,14 @@ class SimulacaoAporte(SimulacaoBase):
 
 
 class ParametrosConsulta(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     operacao: Operacao
     inicio: date | None = None
     fim: date | None = None
     categoria: str | None = Field(default=None, min_length=1, max_length=80)
     explicar: bool = False
-    quantidade: int | None = Field(default=None, ge=1, le=20)
+    quantidade: int | None = Field(default=None, ge=1, le=20, strict=True)
     simulacao: SimulacaoPrazo | SimulacaoAporte | None = None
     criterio: Indicador | None = None
     segundo_periodo: Periodo | None = None
@@ -66,7 +66,9 @@ class ParametrosConsulta(BaseModel):
             Periodo(inicio=self.inicio, fim=self.fim)
         if self.operacao in {"metas", "dividas", "divida-taxa", "simulacao"} and self.inicio:
             raise ValueError("A consulta de metas e dívidas usa o cadastro atual.")
-        if (self.operacao == "categoria") != bool(self.categoria and self.categoria.strip()):
+        if (self.operacao == "categoria") != (self.categoria is not None) or (
+            self.categoria is not None and not self.categoria.strip()
+        ):
             raise ValueError("Confira a categoria da consulta.")
         if self.quantidade is not None and self.operacao not in {"maiores", "transacoes"}:
             raise ValueError("A quantidade exige uma listagem.")
@@ -94,7 +96,7 @@ _RECORTE_IMPLICITO = re.compile(
     r"\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|"
     r"anteontem|ontem|hoje|(?:parte|inicio|fim) do mes|"
     r"(?:semana|mes|ano|trimestre|semestre) (?:passad[oa]|atual|anterior)|"
-    r"(?:neste|nesta|desse|deste|dessa|desta|no ultimo|na ultima) (?:mes|semana|ano|trimestre|semestre)|"
+    r"(?:este|esta|neste|nesta|desse|deste|dessa|desta|no ultimo|na ultima) (?:mes|semana|ano|trimestre|semestre)|"
     r"ultim[oa]s? (?:[0-9]+ )?(?:dias?|semanas?|mes(?:es)?|anos?)|"
     r"(?:em|de|ano) [0-9]{4}|[0-9]{1,2}/[0-9]{1,2}(?:/[0-9]{2,4})?)\b"
 )
@@ -175,12 +177,13 @@ def consulta_v14(pergunta: str) -> ParametrosConsulta | None:
 _MESES = "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro".split()
 _MES_ANO = rf"(?:{'|'.join(_MESES)}) (?:de )?[0-9]{{4}}"
 _DIA = rf"(?:{_DATA}|[0-9]{{2}}/[0-9]{{2}}/[0-9]{{4}})"
-_RELATIVO = r"(?:hoje|ontem|anteontem|(?:este|neste) mes|(?:no )?mes (?:passado|atual)|(?:nos )?ultimos [0-9]{1,3} dias)"
+_RELATIVO = (r"(?:hoje|ontem|anteontem|(?:este|neste) (?:mes|ano)|(?:no )?(?:mes|ano) (?:passado|atual)|"
+             r"(?:esta|nesta) semana|(?:na )?semana (?:passada|atual)|(?:nos )?ultimos [0-9]{1,3} dias)")
 _FAIXA = rf"(?:de|entre) {_DIA} (?:a|e|ate) {_DIA}"
 _TEMPO = rf"(?:{_FAIXA}|(?:em |de )?{_MES_ANO}|{_RELATIVO}|em {_DIA}|em [0-9]{{4}})"
 _DINHEIRO = r"(?:r\$ ?)?(?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,[0-9]{1,2})?"
 _SIMULAR = re.compile(
-    rf"(?:simular|simule) (?:meta de )?({_DINHEIRO})[, ]+com ({_DINHEIRO}) (?:guardados|ja poupados)"
+    rf"(?:simular|simule) (?:meta de )?({_DINHEIRO}),? com ({_DINHEIRO}) (?:guardados|ja poupados)"
     rf"(?: e (?:aporte de )?({_DINHEIRO}) por mes| em ([0-9]{{1,4}}) meses?)"
 )
 _FRASES = {
@@ -215,6 +218,15 @@ def periodo(texto: str, hoje: date) -> Periodo:
         return Periodo(inicio=dia, fim=dia)
     if dias := re.fullmatch(r"(?:nos )?ultimos ([0-9]{1,3}) dias", texto):
         return Periodo(inicio=hoje - timedelta(days=int(dias[1]) - 1), fim=hoje)
+    if texto in {"esta semana", "nesta semana", "semana atual", "na semana atual", "semana passada", "na semana passada"}:
+        segunda = hoje - timedelta(days=hoje.weekday())
+        if texto.endswith("passada"):
+            return Periodo(inicio=segunda - timedelta(days=7), fim=segunda - timedelta(days=1))
+        return Periodo(inicio=segunda, fim=hoje)
+    if texto in {"ano passado", "no ano passado"}:
+        return Periodo(inicio=date(hoje.year - 1, 1, 1), fim=date(hoje.year - 1, 12, 31))
+    if texto in {"este ano", "neste ano", "ano atual", "no ano atual"}:
+        return Periodo(inicio=date(hoje.year, 1, 1), fim=hoje)
     if re.fullmatch(rf"(?:em |de )?{_MES_ANO}", texto):
         mes = texto.removeprefix("em ").removeprefix("de ").split()[0]
         inicio = date(int(texto[-4:]), _MESES.index(mes) + 1, 1)
@@ -238,10 +250,12 @@ def identificar_consulta(pergunta: str, *, hoje: date | None = None) -> Parametr
                  else SimulacaoAporte(**base, meses_restantes=int(simulacao[4])))
         return ParametrosConsulta(operacao="simulacao", simulacao=dados)
     comparacao = re.fullmatch(
-        rf"(?:compare|comparar) (?:o |as )?(saldo|receitas|despesas) ({_TEMPO}) (?:com|versus) ({_TEMPO})", texto)
+        rf"(?:compare|comparar) (?:o |as |os )?(saldo|receitas|despesas|gastos|entradas|saidas) "
+        rf"({_TEMPO}) (?:com|versus) ({_TEMPO})", texto)
     if comparacao:
         primeiro = periodo(comparacao[2], hoje)
-        return ParametrosConsulta(operacao="comparacao", criterio=comparacao[1],
+        criterio = {"gastos": "despesas", "saidas": "despesas", "entradas": "receitas"}.get(comparacao[1], comparacao[1])
+        return ParametrosConsulta(operacao="comparacao", criterio=criterio,
                                   segundo_periodo=periodo(comparacao[3], hoje), **primeiro.model_dump())
 
     datas = {}

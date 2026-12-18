@@ -83,6 +83,7 @@ Desktop.ini
 # Arquivos gerados localmente
 artifacts/
 outputs/
+/design-system/
 /design-system/*
 !/design-system/finguia/
 /design-system/finguia/*

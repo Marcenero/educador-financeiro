@@ -30,6 +30,31 @@ def teste_lab_classificadores_independente(monkeypatch):
     assert len(app.dataframe) == 2
 
 
+def teste_lab_recuperacao_sem_ollama(monkeypatch):
+    monkeypatch.setattr(lab_paginas, "visao_geral", lambda: None)
+    app = AppTest.from_file(str(ROOT / "src" / "lab.py"), default_timeout=30).run()
+    app.sidebar.radio[0].set_value("Recuperação").run()
+    _botao(app, "Avaliar recuperação").click().run()
+    assert not app.exception and not app.error
+    assert set(app.session_state.relatorio_recuperacao["teste"]) == {"Lexical", "BM25"}
+
+
+def teste_lab_intencoes_sem_ollama(monkeypatch):
+    monkeypatch.setattr(lab_paginas, "visao_geral", lambda: None)
+    monkeypatch.setattr(lab_paginas, "descobrir", lambda: pytest.fail("Consulta indevida"))
+    app = AppTest.from_file(str(ROOT / "src" / "lab.py"), default_timeout=30).run()
+    app.sidebar.radio[0].set_value("Intenções").run()
+    _botao(app, "Avaliar intenções").click().run()
+    assert not app.exception and not app.error
+    resultado = app.session_state.relatorio_intencoes["teste"]
+    assert len(resultado["classificacao"]) == 7
+    assert resultado["classificacao"]["Regras 15"]["acuracia"] >= 0.9773
+    dados = resultado["execucao"]
+    assert dados["estruturas_validas"] == 44 and dados["argumentos_corretos_15"] >= 28
+    assert dados["numeros_corretos"] == dados["numeros_entregues"] >= 18
+    assert dados["execucoes_indevidas"] == dados["chamadas_llm"] == 0
+
+
 def _botao(app, rotulo):
     return next(botao for botao in app.button if botao.label == rotulo)
 

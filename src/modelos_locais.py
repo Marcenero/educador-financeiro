@@ -301,7 +301,7 @@ class OllamaLocal:
         except (OSError, URLError, ValueError) as erro:
             raise ErroOllama("Não foi possível comunicar com o Ollama local.") from erro
 
-    def instalados(self) -> list[ModeloInstalado]:
+    def instalados(self, *, incluir_embeddings=False) -> list[ModeloInstalado]:
         resposta = next(self._eventos("/api/tags"))
         modelos = []
         for item in resposta.get("models", []):
@@ -310,6 +310,8 @@ class OllamaLocal:
             try:
                 tag = normalizar_tag(item.get("name") or item.get("model") or "")
             except ErroOllama:
+                continue
+            if not incluir_embeddings and tag.startswith("embeddinggemma:"):
                 continue
             tamanho = item.get("size")
             detalhes = item.get("details")
@@ -328,6 +330,17 @@ class OllamaLocal:
         if _remoto(resposta):
             raise ErroOllama("Selecione uma variante de execução local.")
         return _capacidades(resposta)
+
+    def embeddings(self, tag: str, textos: list[str]) -> list[list[float]]:
+        if not 1 <= len(textos) <= 32 or any(len(t) > 2500 for t in textos):
+            raise ErroOllama("Lote de embeddings fora dos limites.")
+        resposta = next(self._eventos("/api/embed", {
+            "model": normalizar_tag(tag), "input": textos, "truncate": False,
+        }, timeout=30))
+        vetores = resposta.get("embeddings")
+        if not isinstance(vetores, list) or len(vetores) != len(textos):
+            raise ErroOllama("Quantidade de vetores inválida.")
+        return vetores
 
     def baixar(self, tag: str, *, confirmado: bool = False) -> Iterator[Progresso]:
         if not confirmado:

@@ -148,8 +148,7 @@ def main() -> None:
     if modo == "visitante":
         st.caption("Conceitos financeiros com fontes e simulação de aportes.")
         st.write("Experimente “O que é uma reserva de emergência?” ou “O que é liquidez?”")
-        if selecao.tag:
-            st.caption("Use /educacao seguido de uma pergunta para consultar o modelo local.")
+        st.caption("Use /educacao seguido de uma pergunta para consultar a base educativa local.")
         _exibir_simulador()
     else:
         st.caption(f"Consultando os dados sintéticos de {cliente}.")

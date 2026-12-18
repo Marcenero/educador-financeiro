@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from math import isfinite
 import re
 from dataclasses import dataclass
 from collections.abc import Callable
@@ -16,7 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from agent import ChamadaFerramenta, ContadorModelo, ErroAgenteFinanceiro, executar_pergunta, ha_consulta_sem_resultado
 from auditoria import registrar_interacao
-from conhecimento import Conteudo, recuperar
+from conhecimento import CONTEUDOS, Conteudo
+from recuperacao import Metodo, buscar
 from data_loader import ErroCarregamentoDados, carregar_cliente, carregar_dividas_cliente, carregar_metas_cliente, carregar_transacoes_dataframe
 from formatacao import formatar_dados
 from model_config import criar_modelo_ollama
@@ -55,6 +57,7 @@ class Solicitacao(BaseModel):
 
 
 class Resposta(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     interpretacao: Interpretacao | None = None
     completude: Literal["completa", "incompleta", "nao_aplicavel"] = "nao_aplicavel"
     fallback: str | None = None
@@ -67,6 +70,37 @@ class Resposta(BaseModel):
     duracao_ms: float = Field(default=0, ge=0)
     ferramentas: tuple[ChamadaFerramenta, ...] = ()
 
+    @model_validator(mode="after")
+    def conferir_resultado(self):
+        if self.interpretacao is None:  # Compatibilidade com medições históricas.
+            return self
+        if self.rota != self.interpretacao.estrategia:
+            raise ValueError("Rota diferente da interpretação validada.")
+        if self.rota == "conhecimento":
+            acervo = {d.id: d for d in CONTEUDOS}
+            referencias = self.dados.get("documentos")
+            if not isinstance(referencias, list) or not referencias:
+                raise ValueError("Resposta educativa sem evidência.")
+            try:
+                docs = [acervo[r["id"]] for r in referencias]
+            except (KeyError, TypeError) as erro:
+                raise ValueError("Referência desconhecida.") from erro
+            if (len(set(docs)) != len(docs) or self.fontes != tuple(d.fonte for d in docs)
+                    or self.texto != _texto_educativo(docs)):
+                raise ValueError("Conteúdo ou fontes divergentes da recuperação.")
+        if (self.status == "esclarecimento") != (self.rota == "esclarecimento") or (
+            (self.status == "bloqueado") != (self.rota == "bloqueada")
+        ):
+            raise ValueError("Status incompatível com a rota.")
+        if self.rota in {"direta", "conhecimento"} and (self.chamadas_llm or self.ferramentas):
+            raise ValueError("A rota local não admite chamadas ao agente.")
+        if self.rota in {"esclarecimento", "bloqueada"} and (self.dados or self.chamadas_llm or self.ferramentas):
+            raise ValueError("Uma consulta pendente ou bloqueada não pode executar ações.")
+        if self.rota in {"direta", "explicacao"} and self.status == "sucesso":
+            if self.completude != "completa" or not _resultado_completo(self.interpretacao, self.dados, self.fontes):
+                raise ValueError("Resultado financeiro sem dados completos ou fonte.")
+        return self
+
 
 @dataclass(frozen=True)
 class Contexto:
@@ -75,6 +109,7 @@ class Contexto:
     suporta_ferramentas: bool = False
     thread_id: str | None = None
     fabrica_modelo: Callable | None = None
+    recuperacao: Metodo = "lexical"
 
 
 class Estado(TypedDict, total=False):
@@ -85,6 +120,7 @@ class Estado(TypedDict, total=False):
     rota: Rota
     parametros: ParametrosConsulta
     conteudos: list[Conteudo]
+    metodo: Metodo
     texto: str
     status: Status
     dados: dict[str, Any]
@@ -107,10 +143,20 @@ def _validar_entrada(estado: Estado) -> Estado:
     return {"pergunta": pergunta}
 
 
-def _interpretar(estado: Estado) -> Estado:
+def _interpretar(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
     pergunta = estado["pergunta"]
-    conteudos = recuperar(pergunta)
-    return {"interpretacao": interpretar(pergunta, conteudos=conteudos), "conteudos": conteudos}
+    metodo = runtime.context.recuperacao
+    if metodo in ("semantica", "hibrida") and not (
+        estado["solicitacao"].modo == "visitante" and pergunta.startswith("/educacao ")
+    ):
+        metodo = "lexical"
+    resultado = buscar(pergunta, metodo, k=2 if metodo in ("semantica", "hibrida") else 6)
+    conteudos = [i.documento for i in resultado.itens if i.documento in CONTEUDOS]
+    saida: Estado = {"interpretacao": interpretar(pergunta, conteudos=conteudos),
+                     "conteudos": conteudos, "metodo": resultado.metodo}
+    if resultado.fallback:
+        saida["fallback"] = "Busca lexical local"
+    return saida
 
 
 def _validar_e_rotear(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
@@ -124,10 +170,7 @@ def _validar_e_rotear(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
             else:
                 plano = Interpretacao(intencao="planejamento", estrategia="agente", validacao="valida")
     elif pedido.modo == "visitante" and plano.estrategia != "conhecimento":
-        if estado["pergunta"].startswith("/educacao ") and contexto.modelo:
-            plano = Interpretacao(intencao="educacao", estrategia="educacao_llm", validacao="valida")
-        else:
-            plano = pendente(plano.intencao, TEMAS, plano.natureza)
+        plano = pendente(plano.intencao, TEMAS, plano.natureza)
     elif p and pedido.modo == "pessoal":
         if p.operacao in {"metas", "dividas", "divida-taxa"}:
             plano = pendente(p.operacao, "A planilha contém movimentações. Cadastros de metas e dívidas estão disponíveis na Demonstração.")
@@ -214,15 +257,19 @@ def _executar_direto(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
             if parametros.inicio and parametros.fim and parametros.operacao != "comparacao":
                 dados = {"recorte": f"{parametros.inicio:%d/%m/%Y} a {parametros.fim:%d/%m/%Y}", **dados}
             fonte = "Arquivo da sessão" if pedido.modo == "pessoal" else "transacoes.csv"
-    except (ErroCarregamentoDados, OSError, ValueError, OverflowError):
+    except (ErroCarregamentoDados, OSError, ValueError, OverflowError, KeyError):
         return {"status": "erro", "texto": "A consulta não pôde acessar ou calcular os indicadores solicitados."}
     return {"dados": dados, "fontes": (fonte,)}
 
 
-def _validar_completude(estado: Estado) -> Estado:
-    if estado.get("status") == "erro":
-        return {"completude": "incompleta"}
-    p, dados = estado["parametros"], estado["dados"]
+def _numero(valor: Any) -> bool:
+    return type(valor) in (float, int) and isfinite(valor)
+
+
+def _resultado_completo(plano: Interpretacao, dados: dict, fontes: tuple[str, ...]) -> bool:
+    p = plano.parametros
+    if not p or not fontes or not all(fonte.strip() for fonte in fontes):
+        return False
     campos = {
         **CHAVES, "resumo": "saldo", "categoria": "valor_total", "comparar": "comparacao_mensal",
         "recorrentes": "gastos_recorrentes", "maiores": "maiores_gastos", "essenciais": "despesas_essenciais",
@@ -230,11 +277,38 @@ def _validar_completude(estado: Estado) -> Estado:
         "transacoes": "movimentacoes", "simulacao": "meses_estimados" if isinstance(p.simulacao, SimulacaoPrazo)
         else "aporte_mensal_necessario",
     }
-    valido = bool(estado.get("fontes")) and all(
-        campos.get(item, item) in dados for item in estado["interpretacao"].subconsultas)
+    obrigatorios = {campos.get(item, item) for item in plano.subconsultas}
+    if p.operacao == "resumo":
+        obrigatorios.update(CHAVES.values())
+    if not obrigatorios <= dados.keys():
+        return False
+    listas = {"movimentacoes", "metas", "comparacao_mensal", "gastos_recorrentes", "maiores_gastos"}
+    for chave in obrigatorios:
+        valor = dados[chave]
+        if chave in listas:
+            if not isinstance(valor, list) or (p.quantidade and len(valor) > p.quantidade):
+                return False
+        elif chave == "categorias":
+            if not isinstance(valor, dict) or not all(map(_numero, valor.values())):
+                return False
+        elif chave not in {"primeiro_periodo", "segundo_periodo", "divida_com_maior_taxa"} and not _numero(valor):
+            return False
+    if p.operacao == "categoria":
+        return dados.get("categoria_consultada") == p.categoria
     if p.operacao == "comparacao":
-        valido = valido and all(CHAVES[p.criterio] in dados[item] for item in estado["interpretacao"].subconsultas)
-    if not valido:
+        for item, periodo in (("primeiro_periodo", p), ("segundo_periodo", p.segundo_periodo)):
+            bloco = dados.get(item)
+            if (not isinstance(bloco, dict) or not _numero(bloco.get(CHAVES[p.criterio]))
+                    or bloco.get("inicio") != periodo.inicio.isoformat()
+                    or bloco.get("fim") != periodo.fim.isoformat()):
+                return False
+    return True
+
+
+def _validar_completude(estado: Estado) -> Estado:
+    if estado.get("status") == "erro":
+        return {"completude": "incompleta"}
+    if not _resultado_completo(estado["interpretacao"], estado["dados"], estado.get("fontes", ())):
         return {"completude": "incompleta", "status": "erro", "dados": {},
                 "texto": "A consulta não retornou todos os indicadores solicitados."}
     return {"completude": "completa"}
@@ -251,28 +325,27 @@ def _formatar(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
     return {"texto": texto}
 
 
+def _texto_educativo(conteudos: list[Conteudo]) -> str:
+    return "\n\n".join(f"**{item.titulo}**\n\n{item.texto}\n\n[Consultar a fonte]({item.fonte})" for item in conteudos)
+
+
 def _consultar_conhecimento(estado: Estado) -> Estado:
     conteudos = estado["conteudos"]
-    texto = "\n\n".join(f"**{item.titulo}**\n\n{item.texto}\n\n[Consultar a fonte]({item.fonte})" for item in conteudos)
-    return {"texto": texto, "fontes": tuple(item.fonte for item in conteudos)}
+    return {"texto": _texto_educativo(conteudos), "fontes": tuple(item.fonte for item in conteudos),
+            "dados": {"recuperacao": estado["metodo"], "documentos": [
+                {"id": d.id, "versao": d.versao, "revisao": d.revisao} for d in conteudos
+            ]}}
 
 
 def _chamar_llm(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
     if estado.get("status") == "erro":
         return {}
     contador = ContadorModelo()
-    explicacao = estado["rota"] == "explicacao"
     texto = estado.get("texto", "")
-    entrada = (
-        json.dumps(estado["dados"], ensure_ascii=False)
-        if explicacao
-        else estado["solicitacao"].pergunta.strip().removeprefix("/educacao ")
-    )
+    entrada = json.dumps(estado["dados"], ensure_ascii=False)
     sistema = (
         "Explique em português o significado dos indicadores agregados fornecidos. "
         "Descreva os indicadores sem fazer novos cálculos."
-        if explicacao
-        else "Explique em português somente conceitos de educação financeira. Responda de forma breve."
     )
     try:
         modelo = (runtime.context.fabrica_modelo or criar_modelo_ollama)(runtime.context.modelo)
@@ -284,11 +357,11 @@ def _chamar_llm(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
         complemento = validar_saida_agente(mensagem.text, {}, estado["solicitacao"].cliente_id or "VISITANTE")
         if re.search(r"\d|https?://|\bfonte:", complemento, re.IGNORECASE):
             raise ErroSeguranca("A explicação não passou na validação.")
-        texto = f"{texto}\n\n**Explicação**\n\n{complemento}" if explicacao else complemento
+        texto = f"{texto}\n\n**Explicação**\n\n{complemento}"
     except Exception:
-        aviso = "A explicação do modelo está indisponível. " + ("" if explicacao else TEMAS)
+        aviso = "A explicação do modelo está indisponível. "
         return {"texto": f"{texto}\n\n{aviso}".strip(), "status": "erro", "chamadas_llm": contador.total,
-                "fallback": "indicadores sem explicação" if explicacao else "orientação educativa"}
+                "fallback": "indicadores sem explicação"}
     return {"texto": texto, "chamadas_llm": contador.total}
 
 
@@ -340,7 +413,6 @@ _grafo.add_node("validar_e_rotear", _validar_e_rotear)
 _grafo.add_node("direta", _executar_direto)
 _grafo.add_node("conhecimento", _consultar_conhecimento)
 _grafo.add_node("explicacao", _chamar_llm)
-_grafo.add_node("educacao_llm", _chamar_llm)
 _grafo.add_node("agente", _planejar)
 _grafo.add_node("validar_resposta", _validar_resposta)
 _grafo.add_edge(START, "validar_entrada")
@@ -348,14 +420,14 @@ _grafo.add_conditional_edges("validar_entrada", lambda e: "validar_resposta" if 
 _grafo.add_edge("interpretar", "validar_e_rotear")
 _grafo.add_conditional_edges("validar_e_rotear", lambda estado: estado["rota"], {
     "direta": "direta", "conhecimento": "conhecimento", "explicacao": "direta",
-    "educacao_llm": "educacao_llm", "agente": "agente",
+    "agente": "agente",
     "esclarecimento": "validar_resposta", "bloqueada": "validar_resposta",
 })
 _grafo.add_edge("direta", "validar_completude")
 _grafo.add_edge("validar_completude", "formatar")
 _grafo.add_conditional_edges("formatar", lambda e: "explicacao" if e["rota"] == "explicacao" and
                              e["completude"] == "completa" else "validar_resposta")
-for _no in ("conhecimento", "explicacao", "educacao_llm", "agente"):
+for _no in ("conhecimento", "explicacao", "agente"):
     _grafo.add_edge(_no, "validar_resposta")
 _grafo.add_edge("validar_resposta", END)
 GRAFO = _grafo.compile()

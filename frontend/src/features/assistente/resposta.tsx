@@ -27,10 +27,24 @@ const indicadores: Record<string, [string, (valor: number) => string]> = {
     comprometimento_renda_percentual: ['Comprometimento da renda', percentual],
     quantidade_dividas_ativas: ['Dívidas ativas', numero.format],
     quantidade_transacoes: ['Movimentações', numero.format],
+    meses_estimados: ['Prazo em meses', numero.format],
+    aporte_mensal_necessario: ['Aporte mensal necessário', moeda.format],
+    valor_faltante: ['Valor faltante', moeda.format],
+    despesas_totais: ['Despesas realizadas', moeda.format],
 };
 
 type Coluna = [chave: string, rotulo: string, formatar?: (valor: number) => string];
 const tabelas: Record<string, { titulo: string; colunas: Coluna[] }> = {
+    movimentacoes: {
+        titulo: 'Movimentações mais recentes',
+        colunas: [
+            ['data', 'Data'],
+            ['descricao', 'Descrição'],
+            ['categoria', 'Categoria'],
+            ['tipo', 'Tipo'],
+            ['valor', 'Valor', moeda.format],
+        ],
+    },
     comparacao_mensal: {
         titulo: 'Comparação mensal',
         colunas: [
@@ -202,8 +216,16 @@ export function RespostaAssistente({
             {resposta.status === 'erro' && (
                 <p className="field-error">A resposta pode estar incompleta.</p>
             )}
-            <p className="chat-text">{texto}</p>
-            <BlocosDados dados={resposta.dados} />
+            {resposta.status === 'esclarecimento' ? (
+                <Aviso tipo="warning">
+                    <p role="status">{resposta.interpretacao?.esclarecimento || texto}</p>
+                </Aviso>
+            ) : <p className="chat-text">{texto}</p>}
+            {resposta.rota === 'conhecimento' ? (
+                <p>Conteúdo da base local · Sem geração por IA</p>
+            ) : (
+                <BlocosDados dados={resposta.dados} />
+            )}
             {resposta.rota === 'agente' &&
                 resposta.status === 'sucesso' &&
                 resposta.ferramentas
@@ -237,6 +259,11 @@ export function RespostaAssistente({
             )}
             <details>
                 <summary>Detalhes da execução</summary>
+                {resposta.interpretacao && (
+                    <p>Intenção · {resposta.interpretacao.intencao.replaceAll('_', ' ')}
+                        {' · '}{resposta.interpretacao.natureza}</p>
+                )}
+                {resposta.completude === 'completa' && <p>Consulta completa</p>}
                 <p>
                     {rotas[resposta.rota]} · {resposta.chamadas_llm}{' '}
                     {resposta.chamadas_llm === 1 ? 'chamada' : 'chamadas'} ao modelo ·{' '}

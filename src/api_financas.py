@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from conhecimento import recuperar
+from recuperacao import buscar
 from roteamento import SimulacaoAporte, SimulacaoPrazo
 from consulta_movimentacoes import ConsultaMovimentacoes, PaginaMovimentacoes, consultar_movimentacoes
 from data_loader import (
@@ -106,9 +106,14 @@ class Compromissos(BaseModel):
 class ConsultaEducativa(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     pergunta: str = Field(min_length=1, max_length=2000)
+    metodo: Literal["lexical", "bm25"] = "lexical"
+    top_k: int = Field(default=6, ge=1, le=6, strict=True)
 
 
 class Artigo(BaseModel):
+    id: str
+    versao: int
+    revisao: date
     titulo: str
     texto: str
     fonte: str
@@ -212,7 +217,8 @@ def base_educativa(consulta: ConsultaEducativa) -> list[Artigo]:
         pergunta = validar_entrada_visitante(consulta.pergunta)
     except ErroSeguranca as erro:
         raise HTTPException(422, str(erro)) from erro
-    return [Artigo(titulo=item.titulo, texto=item.texto, fonte=item.fonte) for item in recuperar(pergunta)]
+    resultado = buscar(pergunta, consulta.metodo, consulta.top_k)
+    return [Artigo.model_validate(i.documento, from_attributes=True) for i in resultado.itens]
 
 
 @router.post("/simulador/prazo")

@@ -73,6 +73,9 @@ export interface Compromissos {
 }
 
 export interface Artigo {
+    id: string;
+    versao: number;
+    revisao: string;
     titulo: string;
     texto: string;
     fonte: string;
@@ -86,6 +89,15 @@ export interface EscopoConversa {
 }
 
 export interface RespostaFluxo {
+    interpretacao?: {
+        intencao: string;
+        natureza: 'simples' | 'composta' | 'incompleta' | 'contextual';
+        validacao: 'valida' | 'pendente' | 'bloqueada';
+        esclarecimento: string | null;
+        subconsultas: string[];
+    } | null;
+    completude?: 'completa' | 'incompleta' | 'nao_aplicavel';
+    fallback?: string | null;
     texto: string;
     rota:
         | 'direta'

@@ -74,6 +74,16 @@ def teste_indicadores_e_recortes_iguais_aos_servicos(cliente):
     )
 
 
+def teste_escopo_da_recuperacao(cliente):
+    rota = "/v1/conhecimento"
+    pedido = {"pergunta": "inflação e facilidade de resgate", "top_k": 1}
+    artigo, = cliente.post(rota, json=pedido).json()
+    assert artigo["id"] in {"inflacao", "liquidez"} and artigo["versao"] == 1
+    assert cliente.post(rota, json={**pedido, "metodo": "bm25"}).json() == []
+    for invalido in ({"top_k": 0}, {"top_k": 7}, {"metodo": "hibrida"}):
+        assert cliente.post(rota, json={**pedido, **invalido}).status_code == 422
+
+
 def teste_conhecimento_e_protecao_da_origem(cliente):
     artigo, = cliente.post("/v1/conhecimento", json={"pergunta": "O que é liquidez?"}).json()
     assert artigo["titulo"] == "Liquidez"

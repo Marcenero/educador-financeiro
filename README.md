@@ -33,7 +33,7 @@ Para importar, use o [CSV de exemplo](dados/exemplo_importacao.csv) ou um arquiv
 Abra o Ollama ou execute `ollama serve`. No FinGuia, abra **Modelos locais**, consulte os instalados e selecione um modelo. A mesma seção mostra os recursos da máquina e permite baixar uma tag do catálogo ou uma tag local compatível, com confirmação e progresso. Use um servidor em loopback, como `http://localhost:11434`.
 
 - `/explicar saldo` acrescenta uma explicação ao indicador calculado na Demonstração.
-- `/educacao <pergunta>` consulta o modelo local no modo Visitante.
+- `/educacao <pergunta>` consulta a base educativa local e cita as fontes recuperadas.
 - `/agente <consulta>` permite testar combinações de ferramentas na Demonstração após habilitar o planejamento experimental em uma instalação elegível. O gerenciador considera a capacidade anunciada e o digest avaliado no benchmark. Informe cada recorte com duas datas ISO e valores de aportes como `R$ 1000,00`.
 
 ### API local
@@ -71,6 +71,18 @@ Para testar sem dados reais, use [o CSV sintético](dados/exemplo_importacao.csv
 Com as dependências de `requirements.txt` instaladas, abra **Meus dados** e valide o arquivo. Para testar as sugestões com o CSV sintético, escolha **Sem coluna** no campo Categoria. Se você mapear essa coluna, a aplicação preservará os valores preenchidos. Use **Somente para revisão** para localizar ambiguidades. Salve as correções e confirme a importação para atualizar o dashboard.
 
 O categorizador usa regras e RapidFuzz localmente. As correções ficam na sessão. Para comparar sete estratégias com dados sintéticos, abra **FinGuia Lab → Classificadores** ou execute `python scripts/avaliar_categorias.py`. Consulte a [metodologia e os resultados da etapa 14](docs/15-categorizacao.md).
+
+### Etapa 15 · Perguntas financeiras
+
+No Assistente, experimente “Receitas e despesas em janeiro de 2026” e depois “E saldo no mesmo período?”. Para comparar dois recortes, use “Compare os gastos em janeiro de 2026 com fevereiro de 2026”. Se faltar o ano, use **Completar pergunta** e edite o texto. O servidor valida a intenção, os parâmetros e a completude dos resultados. **Meus dados** continua local e sem LLM.
+
+Em **FinGuia Lab → Intenções** ou com `python scripts/avaliar_intencoes.py`, compare sete estratégias usando apenas perguntas sintéticas. As regras acertaram 43 de 44 intenções no teste. O [relatório técnico](docs/16-roteamento.md) detalha as limitações e os valores que ficaram sem resposta.
+
+### Etapa 16 · Recuperação educativa
+
+Experimente “Como funciona a capitalização composta?” no Assistente ou “Perda de poder de compra” na Base educativa. A busca lexical ampliada usa SQLite FTS5 e funciona sem Ollama. As respostas mostram os textos locais e suas fontes. Quando faltam evidências, reformule a pergunta.
+
+Em **FinGuia Lab → Recuperação**, compare os rankings sobre perguntas sintéticas. Execute `python scripts/avaliar_recuperacao.py` para registrar a avaliação offline. A opção `--ollama` inclui busca semântica e híbrida quando o EmbeddingGemma 300M já está instalado. Consulte os [resultados e limites da etapa 16](docs/17-recuperacao.md).
 
 ### FinGuia Lab
 

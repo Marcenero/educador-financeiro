@@ -170,7 +170,8 @@ def teste_consultas_degradam_quando_modelo_selecionado_fica_indisponivel(modelo_
     assert (explicacao.status, explicacao.dados["saldo"], explicacao.chamadas_llm) == ("erro", 9548.39, 1)
     assert "indisponível" in explicacao.texto
     visitante = consultar("/educacao O que é inflação?", "visitante", contexto)
-    assert visitante.status == "erro" and visitante.chamadas_llm == 1
+    assert visitante.rota == "conhecimento" and visitante.chamadas_llm == 0
+    assert visitante.fontes == ("https://www.bcb.gov.br/controleinflacao/oqueinflacao",)
 
 
 def teste_falha_de_um_recorte_nao_e_mascarada_por_outro_da_mesma_ferramenta(monkeypatch):

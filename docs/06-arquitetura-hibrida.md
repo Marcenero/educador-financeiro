@@ -20,27 +20,31 @@ A revisão começou em `3a59808`, com a árvore de trabalho limpa. O MVP já tin
 
 ```mermaid
 flowchart TD
-    UI[Streamlit] --> V[Validação Pydantic e de perfil]
-    V --> R{Regra de decisão}
+    UI[Streamlit ou Next.js via FastAPI] --> V[Validação Pydantic e de perfil]
+    V --> I[Interpretação e extração local]
+    I --> R{Validar escopo e escolher estratégia}
     R --> D[Serviços Python]
     R --> K[Base educativa FTS5]
     R --> C[Esclarecimento ou bloqueio]
     R --> P[Calcular indicadores agregados]
     R --> E[Modelo educativo local]
     R --> A[Agente de planejamento LangChain]
-    P --> E
+    P --> Q{Indicadores completos?}
+    Q -->|Sim| E
+    Q -->|Não| O
     A --> T[Ferramentas vinculadas ao perfil]
     T --> O[Formatação e validação]
-    D --> O
+    D --> B[Conferir subconsultas e fontes]
+    B --> O
     K --> O
     C --> O
     E --> O
     O --> F[Resposta e auditoria]
 ```
 
-1. **Contrato e roteamento.** `Solicitacao` valida modo e perfil. `ParametrosConsulta` valida datas, ordem e compatibilidade com a operação. As regras em `roteamento.py` exigem correspondência da pergunta inteira. Compare `Quanto gastei com alimentação?` com `Quanto gastei com alimentação em janeiro?`. A primeira pode ser atendida diretamente. A segunda solicita duas datas ISO para evitar que o filtro desapareça.
+1. **Contrato e roteamento.** `Solicitacao` valida modo e perfil. `ParametrosConsulta` valida datas, ordem e compatibilidade com a operação. As regras em `roteamento.py` exigem correspondência da pergunta inteira. Compare `Quanto gastei com alimentação?` com `Quanto gastei com alimentação em janeiro?`. A primeira pode ser atendida diretamente. A segunda solicita o ano para preservar o recorte.
 2. **Cálculo.** As funções em `servicos/` filtram o período e agregam transações com Pandas. O saldo é a diferença entre entradas e saídas. A comparação mensal usa o mesmo recorte e os meses da série. As despesas recorrentes dependem do marcador fornecido nos dados. Metas e dívidas leem os cadastros sintéticos correspondentes.
-3. **Recuperação.** `conhecimento.py` verifica se a base cobre o tema solicitado, consulta um índice SQLite FTS5 em memória e ordena pelo BM25. A resposta entrega a explicação preparada e a fonte. Há quatro temas iniciais. Se o SQLite foi compilado sem FTS5, os mesmos artigos são consultados por seus termos cadastrados. [Documentação do SQLite FTS5](https://sqlite.org/fts5.html)
+3. **Recuperação.** `recuperacao.py` normaliza conceitos e consulta os seis artigos de `conhecimento.py` com SQLite FTS5 em memória e BM25. A resposta entrega a explicação preparada e a fonte. Se faltar FTS5, a busca usa os termos cadastrados. [Documentação do SQLite FTS5](https://sqlite.org/fts5.html)
 4. **Explicação direta.** `/explicar saldo` envia apenas os indicadores agregados sintéticos ao modelo. A validação rejeita dígitos, URLs e saídas inadequadas no complemento. O cálculo formatado continua disponível em caso de falha do modelo.
 5. **Planejamento.** `/agente` exige Demonstração e suporte a ferramentas anunciado pelo servidor. O middleware confere os argumentos de recorte e categoria com base no texto atual. Datas inválidas e referências como “no mesmo período” pedem uma reformulação explícita antes de chamar o modelo. A interface mostra retornos verificáveis com fonte e escopo. Um resultado de fevereiro da mesma ferramenta deixa visível a falha de janeiro. O `cliente_id` é capturado pelo código ao montar as ferramentas. O limite por execução é de oito chamadas de modelo e oito de ferramenta. A qualidade da seleção de ferramentas e a cobertura de todas as partes da intenção ainda precisam ser medidas por modelo.
 6. **Observabilidade.** `Resposta` conserva dados estruturados e metadados. A auditoria JSONL registra rota, duração, status, fontes e quantidade de chamadas contadas por callback. LangSmith é opcional em demonstração e educação. O fluxo pessoal executa com tracing desativado. [Controle programático de tracing](https://docs.langchain.com/langsmith/trace-without-env-vars)
@@ -82,7 +86,7 @@ A aplicação usa texto e ferramentas. Os metadados de visão, áudio e thinking
 ## Roadmap
 
 1. **Categorização revisável.** A etapa 14 entrega sugestões locais e revisão por sessão. Ampliar os cenários sintéticos, separar períodos e avaliar rejeição de classes desconhecidas antes de promover um modelo supervisionado.
-2. **RAG incremental.** Transferir artigos para uma coleção versionada com URL, seção e data de revisão. Medir recall@k e precisão das citações com FTS5/BM25. Se houver lacunas semânticas, testar embeddings locais em lote. Comparar FAISS para um índice compacto com Chroma para coleções com metadados, escolhendo uma alternativa mediante ganho medido. Fundir rankings lexicais e vetoriais, avaliar abstenção e reservar síntese para perguntas que precisam combinar trechos.
+2. **RAG incremental.** A etapa 16 compara a base versionada com BM25, expansão lexical, vetores locais e fusão de rankings. Ampliar as perguntas difíceis e os testes de abstenção antes de promover a busca híbrida. Reavaliar FAISS ou Chroma se o acervo crescer.
 3. **Dados e privacidade.** Priorizar autenticação e isolamento antes de oferecer persistência ou importação compartilhada. Definir esquemas separados para metas e dívidas pessoais. Medir uso de memória e arquivo em diferentes ambientes. Para uma explicação de dados pessoais, avaliar consentimento por solicitação, envio somente de agregados e testes de ausência de conteúdo em tracing e logs.
 4. **Avaliação.** Ampliar casos com meses, categorias, perguntas compostas, argumentos inválidos e retomada de sessão. Medir latência em inicialização e uso contínuo, por tag e hardware. Calibrar LLM-as-a-Judge para clareza e fidelidade educativa em amostra sintética avaliada por dois revisores. Usar conjunto separado de calibração, medir concordância por critério e revisar divergências. Cálculos, argumentos e isolamento continuam com validação determinística. Braintrust pode ser avaliado como alternativa de experimentação quando a suíte local exigir colaboração. [Experimentos no Braintrust](https://docs.braintrust.dev/evaluate)
 
@@ -110,6 +114,14 @@ O [frontend](12-frontend-e-onboarding.md) usa as sondas e o inventário do FastA
 ### Etapa 14 · Categorização inteligente de transações
 
 O fluxo de importação oferece [regras e similaridade com revisão](15-categorizacao.md). A correção manual tem prioridade sobre a categoria do arquivo e as previsões. A confirmação atualiza os indicadores da sessão. O Lab compara sete estratégias em corpus sintético versionado, separado dos benchmarks de Ollama. Na primeira avaliação, a combinação de regras e RapidFuzz cobriu 35 dos 71 casos de teste e respeitou os oito casos de abstenção esperada. Os classificadores supervisionados continuam experimentais.
+
+### Etapa 15 · Roteamento e contratos estruturados
+
+O [roteador local](16-roteamento.md) preserva os serviços financeiros, explicita pedidos de esclarecimento e confere o resultado antes da formatação. O Lab compara regras e classificadores em famílias de perguntas sintéticas. A seleção automática por modelos estatísticos continua experimental. O planejamento complexo e a execução supervisionada aprofundada ficam para a etapa 17.
+
+### Etapa 16 · Recuperação semântica e híbrida
+
+A [avaliação de recuperação](17-recuperacao.md) registrou Recall@2 de 73,91% com expansão lexical e 82,61% com fusão. A aplicação usa a primeira por padrão. O Lab permite avaliar o custo do EmbeddingGemma e a divisão por frases. As respostas educativas reproduzem artigos com fontes validadas. A síntese generativa fica pendente de uma necessidade demonstrada e de avaliação de fidelidade.
 
 ### Integrações possíveis
 

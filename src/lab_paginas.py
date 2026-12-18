@@ -14,6 +14,39 @@ from scripts.benchmark_motor import Configuracao, api, descobrir
 from scripts.benchmark_relatorios import comparar
 
 
+def intencoes():
+    from avaliacao_intencoes import VERSAO, avaliar
+
+    st.header("Intenções e roteamento")
+    st.caption(f"{VERSAO} · perguntas sintéticas · execução sem modelo de linguagem")
+    if st.button("Avaliar intenções"):
+        with st.spinner("Verificando intenções, parâmetros e cálculos…"):
+            st.session_state.relatorio_intencoes = avaliar()
+    relatorio = st.session_state.get("relatorio_intencoes")
+    if not relatorio:
+        st.info("Compare as estratégias e inspecione os pedidos de esclarecimento do grafo.")
+        return
+    conjunto = st.radio("Conjunto de perguntas", ["validacao", "teste"], horizontal=True)
+    resultados = relatorio[conjunto]
+    metricas = resultados["classificacao"]
+    st.dataframe(pd.DataFrame(metricas).T.drop(columns="erros").astype(float))
+    st.caption("Cobertura mede a proporção de rótulos que indicam uma consulta ou conceito. "
+               "O grafo executa apenas as regras da etapa 15.")
+    metodo = st.selectbox("Erros de classificação", list(metricas))
+    if erros := metricas[metodo]["erros"]:
+        st.dataframe(erros)
+    else:
+        st.success("Nenhum erro de classificação neste conjunto.")
+    st.subheader("Execução determinística")
+    execucao = resultados["execucao"]
+    st.json({k: v for k, v in execucao.items() if k != "inspecao"})
+    casos = {item["pergunta"]: item for item in execucao["inspecao"]}
+    pergunta = st.selectbox("Inspecionar pergunta", list(casos))
+    st.json(casos[pergunta])
+    st.download_button("Exportar roteamento JSON", json.dumps(relatorio, ensure_ascii=False, indent=2),
+                       file_name=f"{VERSAO}.json", mime="application/json")
+
+
 def classificadores():
     from avaliacao_categorias import VERSAO, avaliar
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from threading import Lock
 from time import monotonic
 from typing import Literal
@@ -14,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fluxo import Resposta
 from memoria import construir_thread_id, limpar_memoria
-from roteamento import normalizar
+from roteamento import normalizar, periodo
 from modelos_locais import ErroOllama, normalizar_tag
 
 
@@ -53,6 +54,15 @@ class Turno(BaseModel):
     consulta: str | None = None
     resposta: Resposta
     aviso: str | None = None
+
+    @model_validator(mode="after")
+    def marcar_contexto(self):
+        plano = self.resposta.interpretacao
+        if self.consulta and plano and plano.natureza != "contextual":
+            self.resposta = self.resposta.model_copy(update={
+                "interpretacao": plano.model_copy(update={"natureza": "contextual"})
+            })
+        return self
 
 
 class ResumoConversa(BaseModel):
@@ -169,14 +179,17 @@ def completar_periodo(turnos: dict[UUID, Turno], pergunta: str) -> str:
             pedido = re.fullmatch(r"(?:e )?(saldo|receitas|despesas|categorias|recorrentes) (?:no mesmo|nesse) periodo", texto)
             if pedido:
                 return f"/{pedido[1]} de {p.inicio} a {p.fim}"
-        if p.operacao in {"saldo", "receitas", "despesas", "resumo"}:
-            complemento = re.fullmatch(r"(?:e )?(?:o )?mesmo indicador ((?:em |de |entre |no mes |nos ultimos ).+|hoje|ontem)", texto)
-            if complemento:
-                return f"/{p.operacao} {complemento[1]}"
-        if p.categoria:
-            complemento = re.fullmatch(r"(?:e )?(?:na )?mesma categoria ((?:em |de |entre |no mes |nos ultimos ).+|hoje|ontem)", texto)
-            if complemento:
-                return f'/categoria "{p.categoria}" {complemento[1]}'
+        complemento = re.fullmatch(r"(?:e )?((?:o )?mesmo indicador|(?:na )?mesma categoria) (.+)", texto)
+        if complemento:
+            try:
+                recorte = periodo(complemento[2], date.today())
+            except (ValueError, OverflowError):
+                return pergunta
+            intervalo = f"de {recorte.inicio} a {recorte.fim}"
+            if complemento[1].endswith("indicador") and p.operacao in {"saldo", "receitas", "despesas", "resumo"}:
+                return f"/{p.operacao} {intervalo}"
+            if complemento[1].endswith("categoria") and p.categoria:
+                return f'/categoria "{p.categoria}" {intervalo}'
     if ultimo.resposta.status != "esclarecimento" or not _RECORTE.fullmatch(pergunta):
         return pergunta
     anterior = _PEDIDO_PERIODO.fullmatch(ultimo.pergunta)

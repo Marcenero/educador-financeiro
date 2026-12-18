@@ -19,7 +19,7 @@ COMANDOS = (
     'Use /saldo, /resumo, /receitas, /despesas, /categorias, /categoria "nome", '
     '/recorrentes ou /comparar. Para um recorte, acrescente de AAAA-MM-DD a AAAA-MM-DD.'
 )
-TEMAS = "Pergunte sobre reserva de emergência, orçamento pessoal, liquidez ou juros compostos."
+TEMAS = "Pergunte sobre reserva de emergência, orçamento pessoal, liquidez, juros compostos, inflação ou diversificação."
 CHAVES = {"receitas": "entradas", "despesas": "saidas", "saldo": "saldo"}
 
 
@@ -42,6 +42,10 @@ class Interpretacao(BaseModel):
             raise ValueError("Esclarecimento incompatível com a estratégia.")
         if self.validacao != ("pendente" if pendente else "bloqueada" if bloqueada else "valida"):
             raise ValueError("Estado de validação incompatível.")
+        vinculadas = {"agente": "planejamento", "educacao_llm": "educacao",
+                      "conhecimento": "educacao", "bloqueada": "bloqueada"}
+        if self.estrategia in vinculadas and self.intencao != vinculadas[self.estrategia]:
+            raise ValueError("Intenção incompatível com a estratégia.")
         if self.estrategia in {"direta", "explicacao"}:
             p = self.parametros
             if not p or self.intencao != ("explicacao" if p.explicar else p.operacao):

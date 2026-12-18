@@ -219,4 +219,11 @@ test('importação e páginas complementares em viewport móvel e tema escuro', 
     await page.getByLabel('Conceito financeiro').fill('O que é liquidez?');
     await button(page, 'Buscar conceito').click();
     await expect(page.getByRole('heading', { name: 'Liquidez' })).toBeVisible();
+    await page.getByLabel('Conceito financeiro').fill('Perda de poder de compra');
+    await button(page, 'Buscar conceito').click();
+    await expect(page.getByRole('heading', { name: 'Inflação' })).toBeVisible();
+    await expect(page.getByText('Versão 1', { exact: false })).toBeVisible();
+    await page.getByLabel('Conceito financeiro').fill('Cotação do dólar');
+    await button(page, 'Buscar conceito').click();
+    await expect(page.getByText(/Nenhum conceito encontrado/)).toBeVisible();
 });

@@ -6,7 +6,8 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lab_paginas import benchmarks, classificadores, clientes, historico, inspecao, playground, visao_geral
+from lab_paginas import benchmarks, classificadores, clientes, historico, inspecao, intencoes, playground, visao_geral
+from lab_recuperacao import recuperacao
 
 st.set_page_config(page_title="FinGuia Lab", layout="wide")
 st.title("FinGuia Lab")
@@ -16,6 +17,8 @@ paginas = {
     "Visão geral": visao_geral,
     "Benchmarks": benchmarks,
     "Classificadores": classificadores,
+    "Intenções": intencoes,
+    "Recuperação": recuperacao,
     "Playground": playground,
     "Clientes sintéticos": clientes,
     "Inspeção de execuções": inspecao,

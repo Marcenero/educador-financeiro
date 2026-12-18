@@ -43,6 +43,26 @@ async function perguntar(page: Page, texto: string) {
     return turno;
 }
 
+test('esclarece o ano e preserva o recorte na conversa', async ({ page }) => {
+    test.skip(process.env.FINGUIA_TEST_API !== '1', 'Requer o FastAPI local.');
+    await entrar(page);
+    await demonstracao(page);
+    await page.getByRole('link', { name: 'Assistente', exact: true }).click();
+    const incompleta = await perguntar(page, 'Saldo em janeiro?');
+    expect(incompleta.resposta.interpretacao.validacao).toBe('pendente');
+    await expect(page.getByText(/Informe o mês com o ano/)).toBeVisible();
+    await page.getByRole('button', { name: 'Completar pergunta' }).click();
+    await expect(page.getByLabel('Sua pergunta')).toHaveValue('Saldo em janeiro?');
+    const saldo = await perguntar(page, 'Saldo em janeiro de 2026');
+    expect(saldo.resposta.dados.saldo).toBe(1485.57);
+    const despesas = await perguntar(page, 'E despesas no mesmo período?');
+    expect(despesas.resposta.dados.saidas).toBe(3514.43);
+    expect(despesas.resposta.completude).toBe('completa');
+    expect(despesas.resposta.interpretacao.natureza).toBe('contextual');
+    expect(despesas.resposta.chamadas_llm).toBe(0);
+    await expect(page.getByText(/Consulta completada pelo período informado/)).toBeVisible();
+});
+
 test('dashboard real com perfis, recortes, vazio e acessibilidade', async ({
     page,
     request,

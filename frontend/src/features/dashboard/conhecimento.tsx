@@ -20,7 +20,7 @@ export function ConsultaEducativa() {
     return (
         <Painel className="education-panel">
             <h2>Base educativa</h2>
-            <p>Consulte conceitos como liquidez, reserva de emergência e juros compostos.</p>
+            <p>Consulte conceitos como liquidez, reserva de emergência, inflação e diversificação.</p>
             <form onSubmit={buscar} className="filter-form">
                 <label>
                     Conceito financeiro
@@ -47,11 +47,15 @@ export function ConsultaEducativa() {
                     <p>Nenhum conceito encontrado. Experimente um dos temas acima.</p>
                 )}
                 {busca.dados?.map((artigo) => (
-                    <article key={artigo.titulo}>
+                    <article key={artigo.id}>
                         <h3>{artigo.titulo}</h3>
                         <p>{artigo.texto}</p>
                         <p>
                             <Fonte valor={artigo.fonte} />
+                            {' · '}Versão {artigo.versao} · Revisão em{' '}
+                            <time dateTime={artigo.revisao}>
+                                {artigo.revisao.split('-').reverse().join('/')}
+                            </time>
                         </p>
                     </article>
                 ))}
