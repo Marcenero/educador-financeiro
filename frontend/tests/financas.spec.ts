@@ -43,6 +43,23 @@ async function perguntar(page: Page, texto: string) {
     return turno;
 }
 
+test('retoma, corrige, confirma e cancela um plano sem modelo', async ({ page }) => {
+    test.skip(process.env.FINGUIA_TEST_API !== '1', 'Requer o FastAPI local.');
+    await entrar(page);
+    await demonstracao(page);
+    await page.getByRole('link', { name: 'Assistente', exact: true }).click();
+    await perguntar(page, '/plano meta de 1200');
+    await perguntar(page, '100');
+    await perguntar(page, 'corrigir guardado 200');
+    await perguntar(page, '4 meses');
+    await page.getByRole('button', { name: 'Confirmar plano' }).click();
+    await expect(page.getByText(/1 de 1 consultas concluídas/)).toBeVisible();
+    await expect(page.getByText(/250,00/).first()).toBeVisible();
+    await perguntar(page, '/plano comparar');
+    await page.getByRole('button', { name: 'Cancelar plano' }).click();
+    await expect(page.getByText(/Plano cancelado/)).toBeVisible();
+});
+
 test('esclarece o ano e preserva o recorte na conversa', async ({ page }) => {
     test.skip(process.env.FINGUIA_TEST_API !== '1', 'Requer o FastAPI local.');
     await entrar(page);

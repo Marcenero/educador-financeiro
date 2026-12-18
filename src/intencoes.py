@@ -13,7 +13,7 @@ from roteamento import Operacao, ParametrosConsulta, consulta_v14, identificar_c
 Intencao = Operacao | Literal[
     "educacao", "explicacao", "planejamento", "ambigua", "fora_escopo", "bloqueada", "composta",
 ]
-Rota = Literal["direta", "conhecimento", "explicacao", "educacao_llm", "agente", "esclarecimento", "bloqueada"]
+Rota = Literal["direta", "conhecimento", "explicacao", "educacao_llm", "agente", "plano", "esclarecimento", "bloqueada"]
 Natureza = Literal["simples", "composta", "incompleta", "contextual"]
 COMANDOS = (
     'Use /saldo, /resumo, /receitas, /despesas, /categorias, /categoria "nome", '
@@ -42,7 +42,7 @@ class Interpretacao(BaseModel):
             raise ValueError("Esclarecimento incompatível com a estratégia.")
         if self.validacao != ("pendente" if pendente else "bloqueada" if bloqueada else "valida"):
             raise ValueError("Estado de validação incompatível.")
-        vinculadas = {"agente": "planejamento", "educacao_llm": "educacao",
+        vinculadas = {"plano": "planejamento", "agente": "planejamento", "educacao_llm": "educacao",
                       "conhecimento": "educacao", "bloqueada": "bloqueada"}
         if self.estrategia in vinculadas and self.intencao != vinculadas[self.estrategia]:
             raise ValueError("Intenção incompatível com a estratégia.")

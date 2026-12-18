@@ -19,6 +19,7 @@ from consulta_movimentacoes import (
     ConsultaMovimentacoes, PaginaMovimentacoes, Recorte, consultar_movimentacoes, contar_duplicidades,
 )
 from conversas_http import PedidoTurno, Turno, completar_periodo
+from dialogos import RevisaoInvalida
 from dados_pessoais import INATIVIDADE, VIDA_MAXIMA, VIDA_RASCUNHO, Rascunho, SessaoPessoal, autorizada, criar
 from fluxo import Contexto, Solicitacao, executar_fluxo
 from importacao import (
@@ -360,6 +361,7 @@ def limpar_conversa(dono: Dono, token: Autorizacao, dataset_id: UUID) -> Respons
     with autorizada(dono, token) as sessao:
         _confirmados(sessao, dataset_id)
         sessao.turnos.clear()
+        sessao.dialogo.limpar()
     return Response(status_code=204)
 
 
@@ -369,17 +371,26 @@ def enviar_conversa(dono: Dono, token: Autorizacao, pedido: TurnoPessoal) -> Tur
         dados = _confirmados(sessao, pedido.dataset_id)
         anterior = sessao.turnos.get(pedido.id)
         if anterior:
-            if anterior.pergunta != pedido.pergunta:
+            if anterior.pergunta != pedido.pergunta or anterior.revisao != pedido.revisao:
                 raise HTTPException(409, "Identificador de mensagem já utilizado.")
             return anterior
         if len(sessao.turnos) >= 40:
             raise HTTPException(429, "Limite da conversa atingido. Limpe o histórico para continuar.")
         consulta = completar_periodo(sessao.turnos, pedido.pergunta)
         with tracing_context(enabled=False):
-            resposta = executar_fluxo(
-                Solicitacao(pergunta=consulta, modo="pessoal"), Contexto(transacoes=dados), auditar=False,
-            )
-        turno = Turno(id=pedido.id, pergunta=pedido.pergunta, resposta=resposta,
+            contexto = Contexto(transacoes=dados)
+            try:
+                resultado = sessao.dialogo.processar(
+                    Solicitacao(pergunta=pedido.pergunta, modo="pessoal"), contexto, pedido.revisao)
+            except RevisaoInvalida as erro:
+                raise HTTPException(409, str(erro)) from erro
+            if resultado:
+                consulta = pedido.pergunta
+                resposta = resultado.resposta
+            else:
+                resposta = executar_fluxo(Solicitacao(pergunta=consulta, modo="pessoal"), contexto, auditar=False)
+        turno = Turno(id=pedido.id, pergunta=pedido.pergunta, resposta=resposta, revisao=pedido.revisao,
+                      planejamento=resultado.progresso if resultado else None,
                       consulta=consulta if consulta != pedido.pergunta else None)
         sessao.turnos[pedido.id] = turno
         return turno

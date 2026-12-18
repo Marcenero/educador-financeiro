@@ -46,7 +46,9 @@ export function Assistente({
                             Habilitar planejamento experimental nesta conversa
                         </label>
                         <p>
-                            Use <code>/agente</code> seguido da consulta. O FinGuia verifica a
+                            Use <code>/plano-ia metas e dívidas</code> para revisar o plano antes
+                            de autorizar a proposta do modelo. O comando <code>/agente</code>
+                            continua disponível para consultas com ferramentas. O FinGuia verifica a
                             capacidade do modelo, o digest e a evidência do benchmark antes de
                             executar. A opção abre um contexto de conversa separado.
                         </p>
@@ -98,6 +100,11 @@ function ConversaLocal({ escopo, inicial }: { escopo: EscopoConversa; inicial: s
             await acao();
         } catch (falha) {
             setErro(falha instanceof Error ? falha.message : 'Ocorreu uma falha na conversa.');
+            if (falha instanceof ErroApiLocal && falha.status === 409) {
+                reenvio.current = null;
+                setEditada(undefined);
+                historico.tentarNovamente();
+            }
             if (falha instanceof ErroApiLocal && falha.status === 404) {
                 setSelecionada(null);
                 setEditada(undefined);
@@ -123,7 +130,10 @@ function ConversaLocal({ escopo, inicial }: { escopo: EscopoConversa; inicial: s
 
     function enviar(evento: FormEvent) {
         evento.preventDefault();
-        const texto = pergunta.trim();
+        enviarTexto(pergunta.trim());
+    }
+
+    function enviarTexto(texto: string) {
         if (!texto || carregando || (id && !conversa)) return;
         void agir(async () => {
             setPendente(texto);
@@ -133,7 +143,8 @@ function ConversaLocal({ escopo, inicial }: { escopo: EscopoConversa; inicial: s
             const turno =
                 salvo?.conversa === atual.id && salvo.turno.pergunta === texto
                     ? salvo.turno
-                    : { id: crypto.randomUUID(), pergunta: texto };
+                    : { id: crypto.randomUUID(), pergunta: texto,
+                        revisao: atual.turnos.at(-1)?.planejamento?.revisao };
             reenvio.current = { conversa: atual.id, turno };
             const resposta = await enviarTurno(atual.id, turno);
             escolher({
@@ -151,7 +162,8 @@ function ConversaLocal({ escopo, inicial }: { escopo: EscopoConversa; inicial: s
     const atalhos =
         modo === 'visitante'
             ? ['O que é liquidez?', 'O que são juros compostos?', 'O que é reserva de emergência?']
-            : ['/saldo', '/comparar', '/recorrentes', '/metas', '/dividas'];
+            : ['/saldo', '/comparar', '/recorrentes', '/metas', '/dividas', '/plano meta',
+               '/plano orçamento e dívidas', ...(agente_experimental ? ['/plano-ia metas e dívidas'] : [])];
 
     return (
         <>
@@ -251,7 +263,9 @@ function ConversaLocal({ escopo, inicial }: { escopo: EscopoConversa; inicial: s
                                 <h3>Você</h3>
                                 <p>{turno.pergunta}</p>
                             </Painel>
-                            <RespostaAssistente turno={turno} completar={preparar} />
+                            <RespostaAssistente turno={turno} completar={preparar}
+                                ativo={turno.id === conversa.turnos.at(-1)?.id}
+                                enviar={enviarTexto} ocupado={ocupada || carregando} />
                         </div>
                     ))}
                     {pendente && (

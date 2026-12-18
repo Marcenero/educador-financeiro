@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lab_paginas import benchmarks, classificadores, clientes, historico, inspecao, intencoes, playground, visao_geral
 from lab_recuperacao import recuperacao
+from lab_planejamento import planejamento
 
 st.set_page_config(page_title="FinGuia Lab", layout="wide")
 st.title("FinGuia Lab")
@@ -19,6 +20,7 @@ paginas = {
     "Classificadores": classificadores,
     "Intenções": intencoes,
     "Recuperação": recuperacao,
+    "Planejamento": planejamento,
     "Playground": playground,
     "Clientes sintéticos": clientes,
     "Inspeção de execuções": inspecao,

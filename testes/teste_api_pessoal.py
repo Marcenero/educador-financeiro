@@ -148,6 +148,24 @@ def teste_xlsx_valido_e_recusa_de_conteudo_e_tamanho(cliente):
     assert _confirmar(cliente, sessao, previa.json()["id"]).status_code == 200
 
 
+def teste_plano_pessoal_isolado_e_descartado(cliente, monkeypatch):
+    monkeypatch.setattr("dialogos._gerar", lambda *a: pytest.fail("Envio pessoal"))
+    sessao = _sessao(cliente)
+    previa = _previa(cliente, sessao, _enviar(cliente, sessao).json()["id"]).json()
+    dataset = _confirmar(cliente, sessao, previa["id"]).json()["dataset_id"]
+    def enviar(texto, revisao=None):
+        return cliente.post(f"{PESSOAL}/conversa", headers=sessao, json={
+            "dataset_id": dataset, "id": str(uuid4()), "pergunta": texto, "revisao": revisao})
+    assert enviar("/plano metas").json()["planejamento"]["estado"] == "recusado"
+    rev = enviar("/plano-ia saldo e despesas").json()["planejamento"]["revisao"]
+    assert enviar("confirmar", str(uuid4())).status_code == 409
+    resposta = enviar("confirmar", rev).json()["resposta"]
+    assert resposta["chamadas_llm"] == 0 and resposta["ferramentas"][0]["dados"]["saldo"] == 69
+    rev = enviar("/plano meta").json()["planejamento"]["revisao"]
+    assert cliente.delete(f"{PESSOAL}/conversa", params={"dataset_id": dataset}, headers=sessao).status_code == 204
+    assert enviar("100", rev).status_code == 409
+
+
 def teste_assistente_sem_modelo_e_descarte_em_troca_de_dataset(cliente, monkeypatch):
     sessao = _sessao(cliente)
     previa = _previa(cliente, sessao, _enviar(cliente, sessao).json()["id"]).json()

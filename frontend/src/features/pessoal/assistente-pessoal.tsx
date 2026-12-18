@@ -24,14 +24,18 @@ export function AssistentePessoal({ id, inicial }: { id: string; inicial: string
 
     async function enviar(evento: FormEvent) {
         evento.preventDefault();
-        const texto = pergunta.trim();
+        await enviarTexto(pergunta.trim());
+    }
+
+    async function enviarTexto(texto: string) {
         if (!texto || ocupada || historico.erro) return;
         setPendente(texto);
         setErro('');
         const pedido =
             reenvio.current?.pergunta === texto
                 ? reenvio.current
-                : { id: crypto.randomUUID(), pergunta: texto };
+                : { id: crypto.randomUUID(), pergunta: texto,
+                    revisao: historico.dados?.at(-1)?.planejamento?.revisao };
         reenvio.current = pedido;
         try {
             await enviarTurnoPessoal(id, pedido);
@@ -40,6 +44,7 @@ export function AssistentePessoal({ id, inicial }: { id: string; inicial: string
             historico.tentarNovamente();
         } catch (falha) {
             setErro(falha instanceof Error ? falha.message : 'A consulta pessoal falhou.');
+            historico.tentarNovamente();
         } finally {
             setPendente('');
         }
@@ -69,7 +74,7 @@ export function AssistentePessoal({ id, inicial }: { id: string; inicial: string
                     dos modelos de linguagem.
                 </p>
                 <div className="actions">
-                    {['/saldo', '/categorias', '/recorrentes', 'O que é liquidez?'].map(
+                    {['/saldo', '/categorias', '/recorrentes', 'O que é liquidez?', '/plano meta'].map(
                         (atalho) => (
                             <Botao
                                 key={atalho}
@@ -126,7 +131,9 @@ export function AssistentePessoal({ id, inicial }: { id: string; inicial: string
                                 <h3>Você</h3>
                                 <p>{turno.pergunta}</p>
                             </Painel>
-                            <RespostaAssistente turno={turno} completar={preencher} />
+                            <RespostaAssistente turno={turno} completar={preencher}
+                                ativo={turno.id === historico.dados?.at(-1)?.id}
+                                enviar={enviarTexto} ocupado={ocupada} />
                         </div>
                     ))}
                     {pendente && (

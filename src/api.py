@@ -33,6 +33,7 @@ async def _expirar_periodicamente():
     while True:
         await anyio.sleep(30)
         await anyio.to_thread.run_sync(expirar)
+        await anyio.to_thread.run_sync(conversas_http.expirar)
 
 
 @asynccontextmanager

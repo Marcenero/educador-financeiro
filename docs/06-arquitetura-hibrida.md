@@ -123,6 +123,10 @@ O [roteador local](16-roteamento.md) preserva os serviços financeiros, explicit
 
 A [avaliação de recuperação](17-recuperacao.md) registrou Recall@2 de 73,91% com expansão lexical e 82,61% com fusão. A aplicação usa a primeira por padrão. O Lab permite avaliar o custo do EmbeddingGemma e a divisão por frases. As respostas educativas reproduzem artigos com fontes validadas. A síntese generativa fica pendente de uma necessidade demonstrada e de avaliação de fidelidade.
 
+### Etapa 17 · Planejamento supervisionado e diálogos
+
+O [planejador interativo](18-planejamento.md) reutiliza o roteamento, os serviços determinísticos e o escopo das conversas HTTP. O LangGraph interrompe o diálogo para coletar dados e confirmar o plano. O servidor valida a revisão e retoma o checkpoint em memória. O Lab mede estratégias sobre cenários sintéticos. A geração local de planos simbólicos permanece experimental na Demonstração e no laboratório. Próximos experimentos devem ampliar as famílias de diálogos, os perfis e a avaliação de correções em linguagem livre.
+
 ### Integrações possíveis
 
 | Tecnologia | Aplicação e decisão neste momento |

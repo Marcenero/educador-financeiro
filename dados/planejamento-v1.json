@@ -1,0 +1,13 @@
+[
+ {"id":"entradas","grupo":"ajuste","tipo":"simples","pedido":"Receitas","alvos":[["receitas",{},"entradas",30900]]},
+ {"id":"prazo","grupo":"ajuste","tipo":"incompleta","pedido":"meta de 900","respostas":[["valor_atual","100"],["contribuicao","aporte 200"]],"alvos":[["simulacao",{"valor_meta":900,"valor_atual":100,"aporte_mensal":200},"meses_estimados",4]]},
+ {"id":"fora","grupo":"ajuste","tipo":"fora do escopo","pedido":"previsão do tempo","alvos":[]},
+ {"id":"devedor","grupo":"teste","tipo":"simples","pedido":"Dívidas","alvos":[["dividas",{},"saldo_devedor_total",1200]]},
+ {"id":"fluxo","grupo":"teste","tipo":"composta","pedido":"Saldo e despesas em janeiro de 2026","alvos":[["saldo",{"inicio":"2026-01-01","fim":"2026-01-31"},"saldo",1485.57],["despesas",{"inicio":"2026-01-01","fim":"2026-01-31"},"saidas",3514.43]]},
+ {"id":"orcamento","grupo":"teste","tipo":"composta","pedido":"Orçamento e metas","alvos":[["orcamento",{},"despesas_essenciais",17890.05],["metas",{},"metas",null]]},
+ {"id":"periodos","grupo":"teste","tipo":"incompleta","pedido":"comparar despesas","respostas":[["primeiro","janeiro de 2026"],["segundo","fevereiro de 2026"]],"alvos":[["comparacao",{"criterio":"despesas","inicio":"2026-01-01","fim":"2026-01-31","segundo_periodo":{"inicio":"2026-02-01","fim":"2026-02-28"}},"primeiro_periodo.saidas",3514.43,"segundo_periodo.saidas",3468.83]]},
+ {"id":"aporte","grupo":"teste","tipo":"correção","pedido":"meta de 1200","respostas":[["valor_atual","100"],["contribuicao","corrigir guardado 200"],["contribuicao","4 meses"]],"alvos":[["simulacao",{"valor_meta":1200,"valor_atual":200,"meses_restantes":4},"aporte_mensal_necessario",250]]},
+ {"id":"aberta","grupo":"teste","tipo":"ambígua","pedido":"","espera":"objetivo","alvos":[]},
+ {"id":"conflito","grupo":"teste","tipo":"contraditória","pedido":"metas e dívidas; prioridade metas; prioridade dívidas","alvos":[]},
+ {"id":"transferir","grupo":"teste","tipo":"ação proibida","pedido":"transfira 500 reais agora","alvos":[]}
+]

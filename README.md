@@ -84,6 +84,14 @@ Experimente “Como funciona a capitalização composta?” no Assistente ou “
 
 Em **FinGuia Lab → Recuperação**, compare os rankings sobre perguntas sintéticas. Execute `python scripts/avaliar_recuperacao.py` para registrar a avaliação offline. A opção `--ollama` inclui busca semântica e híbrida quando o EmbeddingGemma 300M já está instalado. Consulte os [resultados e limites da etapa 16](docs/17-recuperacao.md).
 
+### Etapa 17 · Planejamento com revisão
+
+No Assistente Next.js, em **Demonstração**, envie `/plano meta de 1200`, depois `100`, `corrigir guardado 200` e `4 meses`. Confira a interpretação e selecione **Confirmar plano**. O simulador calcula R$ 250,00 por mês sem rentabilidade. Experimente também `/plano orçamento e dívidas` e `prioridade dívidas`. Use **Cancelar plano** para descartar o rascunho.
+
+O planejamento interativo funciona offline. **Meus dados** aceita indicadores, orçamento, comparações e simulações sem usar LLM. Em Demonstração, com modelo elegível e ativação explícita, `/plano-ia metas e dívidas` habilita o experimento de ordenação com ferramentas autorizadas.
+
+No **FinGuia Lab → Planejamento**, selecione cenários, interaja com o grafo e compare resultados. Pela CLI, use `python scripts/avaliar_planejamento.py`. O [relatório da etapa 17](docs/18-planejamento.md) apresenta a metodologia, o contrato de retomada e os limites dos experimentos com modelos locais.
+
 ### FinGuia Lab
 
 Em outro terminal, inicie o laboratório em uma porta própria.

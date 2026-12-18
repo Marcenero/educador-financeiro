@@ -13,7 +13,8 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from fluxo import Resposta
+from fluxo import Contexto, Resposta, Solicitacao
+from dialogos import Dialogo, Progresso, RevisaoInvalida
 from memoria import construir_thread_id, limpar_memoria
 from roteamento import normalizar, periodo
 from modelos_locais import ErroOllama, normalizar_tag
@@ -45,11 +46,14 @@ class EscopoConversa(BaseModel):
 class PedidoTurno(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: UUID
+    revisao: UUID | None = None
     pergunta: str = Field(min_length=1, max_length=2000)
 
 
 class Turno(BaseModel):
     id: UUID
+    revisao: UUID | None = None
+    planejamento: Progresso | None = None
     pergunta: str
     consulta: str | None = None
     resposta: Resposta
@@ -83,6 +87,7 @@ class _Conversa:
     turnos: dict[UUID, Turno] = field(default_factory=dict)
     acesso: float = field(default_factory=monotonic)
     ocupada: bool = False
+    dialogo: Dialogo = field(default_factory=Dialogo)
 
     @property
     def thread_id(self) -> str:
@@ -111,6 +116,7 @@ _PEDIDO_PERIODO = re.compile(
 
 
 def _remover(conversa: _Conversa) -> None:
+    conversa.dialogo.limpar()
     limpar_memoria(conversa.thread_id)
     del _CONVERSAS[conversa.id]
 
@@ -120,6 +126,11 @@ def _expirar() -> None:
     for conversa in tuple(_CONVERSAS.values()):
         if not conversa.ocupada and agora - conversa.acesso > _INATIVIDADE:
             _remover(conversa)
+
+
+def expirar() -> None:
+    with _LOCK:
+        _expirar()
 
 
 def _obter(dono: str, conversa_id: UUID) -> _Conversa:
@@ -205,7 +216,7 @@ def enviar(
     with _LOCK:
         conversa = _obter(dono, conversa_id)
         anterior = conversa.turnos.get(pedido.id)
-        if anterior and anterior.pergunta == pedido.pergunta:
+        if anterior and anterior.pergunta == pedido.pergunta and anterior.revisao == pedido.revisao:
             return anterior
         if anterior or conversa.ocupada:
             raise HTTPException(409, "Já existe uma mensagem com esse identificador ou em processamento.")
@@ -215,8 +226,21 @@ def enviar(
                     if conversa.escopo.modo == "demonstracao" else pedido.pergunta)
         conversa.ocupada = True
     try:
-        resposta, aviso = executar(conversa.escopo, consulta, conversa.thread_id)
+        escopo = conversa.escopo
+        try:
+            resultado = conversa.dialogo.processar(
+                Solicitacao(modo=escopo.modo, cliente_id=escopo.cliente_id, pergunta=pedido.pergunta),
+                Contexto(modelo=escopo.modelo, suporta_ferramentas=escopo.agente_experimental),
+                pedido.revisao)
+        except RevisaoInvalida as erro:
+            raise HTTPException(409, str(erro)) from erro
+        if resultado:
+            resposta, aviso = resultado.resposta, None
+            consulta = pedido.pergunta
+        else:
+            resposta, aviso = executar(escopo, consulta, conversa.thread_id)
         turno = Turno(
+            planejamento=resultado.progresso if resultado else None, revisao=pedido.revisao,
             id=pedido.id, pergunta=pedido.pergunta, consulta=consulta if consulta != pedido.pergunta else None,
             resposta=resposta, aviso=aviso,
         )

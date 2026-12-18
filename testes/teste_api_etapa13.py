@@ -96,6 +96,23 @@ def teste_conhecimento_e_protecao_da_origem(cliente):
     assert {"/v1/fluxo", "/v1/onboarding", "/v1/clientes/{cliente_id}/painel", f"{CONVERSAS}/{{conversa_id}}/turnos"} <= caminhos.keys()
 
 
+def teste_revisao_do_plano_por_perfil_e_sessao(cliente, dono):
+    rota = _criar(cliente, dono, DEMO)
+    outra = _criar(cliente, dono, {**DEMO, "cliente_id": "CLI-0002"})
+    inicio = _turno(cliente, dono, rota, "/plano orçamento e dívidas")
+    revisao = inicio["planejamento"]["revisao"]
+    pedido = {"id": str(uuid4()), "pergunta": "confirmar", "revisao": revisao}
+    estranho = {"X-FinGuia-Sessao": "b" * 64}
+    assert cliente.post(f"{rota}/turnos", headers=estranho, json=pedido).status_code == 404
+    assert cliente.post(f"{outra}/turnos", headers=dono, json=pedido).status_code == 409
+    assert cliente.get(rota, headers=dono).json()["turnos"][-1]["planejamento"]["revisao"] == revisao
+    resultado = cliente.post(f"{rota}/turnos", headers=dono, json=pedido)
+    assert resultado.json()["planejamento"]["realizadas"] == [1, 2]
+    assert cliente.post(f"{rota}/turnos", headers=dono, json=pedido).json() == resultado.json()
+    pedido["id"] = str(uuid4())
+    assert cliente.post(f"{rota}/turnos", headers=dono, json=pedido).status_code == 409
+
+
 def teste_continuidade_isolamento_e_limpeza(cliente, dono):
     outra_sessao = {"X-FinGuia-Sessao": "b" * 64}
     conversa = _criar(cliente, dono, DEMO)

@@ -30,6 +30,16 @@ def teste_lab_classificadores_independente(monkeypatch):
     assert len(app.dataframe) == 2
 
 
+def teste_lab_planejamento(monkeypatch):
+    monkeypatch.setattr(lab_paginas, "visao_geral", lambda: None)
+    app = AppTest.from_file(str(ROOT / "src" / "lab.py"), default_timeout=30).run()
+    app.sidebar.radio[0].set_value("Planejamento").run()
+    _botao(app, "Comparar planos").click().run()
+    assert not app.exception and not app.error and app.dataframe
+    _botao(app, "Iniciar cenário").click().run()
+    assert not app.exception and app.session_state.dialogo_lab["historico"]
+
+
 def teste_lab_recuperacao_sem_ollama(monkeypatch):
     monkeypatch.setattr(lab_paginas, "visao_geral", lambda: None)
     app = AppTest.from_file(str(ROOT / "src" / "lab.py"), default_timeout=30).run()

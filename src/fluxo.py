@@ -231,7 +231,10 @@ def consultar_transacoes(transacoes: pd.DataFrame, parametros: ParametrosConsult
 
 
 def _executar_direto(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
-    pedido, parametros = estado["solicitacao"], estado["parametros"]
+    return executar_consulta(estado["solicitacao"], estado["parametros"], runtime.context)
+
+
+def executar_consulta(pedido: Solicitacao, parametros: ParametrosConsulta, contexto: Contexto) -> Estado:
     cliente = pedido.cliente_id
     try:
         if parametros.simulacao:
@@ -252,7 +255,7 @@ def _executar_direto(estado: Estado, runtime: Runtime[Contexto]) -> Estado:
             )
             fonte = "dividas.json e clientes.json"
         else:
-            transacoes = runtime.context.transacoes if pedido.modo == "pessoal" else carregar_transacoes_dataframe(cliente)
+            transacoes = contexto.transacoes if pedido.modo == "pessoal" else carregar_transacoes_dataframe(cliente)
             dados = consultar_transacoes(transacoes, parametros)
             if parametros.inicio and parametros.fim and parametros.operacao != "comparacao":
                 dados = {"recorte": f"{parametros.inicio:%d/%m/%Y} a {parametros.fim:%d/%m/%Y}", **dados}

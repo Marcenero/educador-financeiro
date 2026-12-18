@@ -11,6 +11,7 @@ import pandas as pd
 from fastapi import HTTPException
 
 from conversas_http import Turno
+from dialogos import Dialogo
 
 
 LIMITE_SESSOES = 16
@@ -41,6 +42,7 @@ class SessaoPessoal:
     dataset_id: UUID | None = None
     dados: pd.DataFrame | None = None
     turnos: dict[UUID, Turno] = field(default_factory=dict)
+    dialogo: Dialogo = field(default_factory=Dialogo)
 
     def apagar(self) -> None:
         self.edicao += 1
@@ -48,6 +50,7 @@ class SessaoPessoal:
         self.dataset_id = None
         self.dados = None
         self.turnos.clear()
+        self.dialogo.limpar()
 
     def confirmados(self) -> pd.DataFrame:
         if self.dados is None:

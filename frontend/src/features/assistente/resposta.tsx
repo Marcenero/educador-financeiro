@@ -3,8 +3,10 @@ import { Aviso, Painel } from '@/components/interface';
 import type { MesFinanceiro, Turno } from '@/types/financas';
 
 import { GraficoOpcional } from '../dashboard/grafico-opcional';
+import { RevisaoPlano } from './revisao-plano';
 
 const rotas = {
+    plano: 'Plano de consultas',
     direta: 'Consulta determinística',
     conhecimento: 'Base educativa',
     explicacao: 'Explicação local',
@@ -192,9 +194,13 @@ export function Fonte({ valor }: { valor: string }) {
 export function RespostaAssistente({
     turno,
     completar,
+    ativo, ocupado, enviar,
 }: {
     turno: Turno;
     completar: (texto: string) => void;
+    ativo: boolean;
+    ocupado: boolean;
+    enviar: (texto: string) => void;
 }) {
     const { resposta } = turno;
     const texto = resposta.texto
@@ -203,6 +209,10 @@ export function RespostaAssistente({
     return (
         <Painel className="chat-answer">
             <h3>FinGuia</h3>
+            {turno.planejamento && (
+                <RevisaoPlano progresso={turno.planejamento} ativo={ativo}
+                    ocupado={ocupado} enviar={enviar} preencher={completar} />
+            )}
             {turno.consulta && (
                 <p className="muted">
                     Consulta completada pelo período informado · {turno.consulta}
@@ -226,8 +236,7 @@ export function RespostaAssistente({
             ) : (
                 <BlocosDados dados={resposta.dados} />
             )}
-            {resposta.rota === 'agente' &&
-                resposta.status === 'sucesso' &&
+            {(resposta.rota === 'agente' || resposta.rota === 'plano') &&
                 resposta.ferramentas
                     .filter((item) => item.sucesso && item.dados)
                     .map((item, indice) => (
@@ -248,7 +257,7 @@ export function RespostaAssistente({
                     </ul>
                 </div>
             )}
-            {resposta.status === 'esclarecimento' && (
+            {resposta.status === 'esclarecimento' && !turno.planejamento && (
                 <button
                     type="button"
                     className="text-button"

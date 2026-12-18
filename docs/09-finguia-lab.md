@@ -19,6 +19,7 @@ O Lab funciona com apenas o primeiro comando. O Ollama é opcional e deve estar 
 | Página | Uso |
 | --- | --- |
 | Classificadores | Executar o [comparativo de categorização](15-categorizacao.md) sobre o corpus sintético fixo. Alternar validação e teste, consultar a matriz por estratégia e exportar o relatório JSON. A página funciona sem Ollama. |
+| Planejamento | Escolher cenários de ajuste ou teste, estratégias e, opcionalmente, um modelo já instalado. Comparar métricas e inspecionar cada diálogo. Em **Interagir com o grafo**, iniciar um cenário e enviar respostas fictícias, correções ou cancelamento. Consulte o [protocolo de planejamento](18-planejamento.md). |
 | Recuperação | Em **Avaliar recuperação**, compare o BM25 e a expansão lexical. Marque a opção do EmbeddingGemma já instalado para incluir vetores, frases e fusão. Selecione ajuste ou teste e uma pergunta para conferir a posição, a fonte e o score de cada artigo. Veja a [metodologia](17-recuperacao.md). |
 | Visão geral | Consultar estado e versão do Ollama, residentes, hardware, inventário e resultados. A capacidade anunciada pelo runner aparece junto da evidência homologada quando tag e digest coincidem. |
 | Benchmarks | Selecionar tags, suíte, repetições, ordem, temperatura, contexto, tokens, timeout e integração. Acompanhar contagens, erros, timeouts, tempo e memória. A opção somente referência executa sem conectar ao Ollama. |

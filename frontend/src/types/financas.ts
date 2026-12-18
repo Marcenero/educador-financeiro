@@ -105,6 +105,7 @@ export interface RespostaFluxo {
         | 'explicacao'
         | 'educacao_llm'
         | 'agente'
+        | 'plano'
         | 'esclarecimento'
         | 'bloqueada';
     status: 'sucesso' | 'esclarecimento' | 'bloqueado' | 'erro';
@@ -118,8 +119,38 @@ export interface RespostaFluxo {
 export interface PedidoTurno {
     id: string;
     pergunta: string;
+    revisao?: string | null;
+}
+export interface Planejamento {
+    estado: 'aguardando' | 'concluido' | 'parcial' | 'cancelado' | 'recusado' | 'falhou';
+    revisao: string | null;
+    turnos: number;
+    origem: 'deterministica' | 'modelo' | 'fallback';
+    realizadas: number[];
+    pendencias: string[];
+    objetivo: {
+        tipo: 'aberto' | 'simulacao' | 'comparacao' | 'consultas';
+        valor_meta: number | null;
+        valor_atual: number | null;
+        aporte: number | null;
+        meses: number | null;
+        primeiro: string | null;
+        segundo: string | null;
+        criterio: string | null;
+        experimental: boolean;
+        restricoes: { prioridade: string | null; limite_mensal: number | null };
+    };
+    plano: {
+        etapas: {
+            id: number;
+            ferramenta: string;
+            depende: number[];
+            argumentos: { inicio: string | null; fim: string | null };
+        }[];
+    } | null;
 }
 export interface Turno extends PedidoTurno {
+    planejamento?: Planejamento | null;
     consulta: string | null;
     resposta: RespostaFluxo;
     aviso: string | null;
